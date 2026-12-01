@@ -1,4 +1,4 @@
-﻿<p align="center"><img src="docs/logo.svg" width="120" alt="Quiet PDF logo"></p>
+<p align="center"><img src="docs/logo.svg" width="120" alt="Quiet PDF logo"></p>
 
 <h1 align="center">Quiet PDF</h1>
 
