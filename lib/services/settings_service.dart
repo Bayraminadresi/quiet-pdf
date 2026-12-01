@@ -1,0 +1,73 @@
+import 'package:material_ui/material_ui.dart' show ThemeMode;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../strings.dart';
+
+/// How PDF pages and reading mode text are colored.
+enum PageColor { normal, sepia, night }
+
+class SettingsService {
+  static const _kLanguage = 'language';
+  static const _kLanguageChosen = 'language_chosen';
+  static const _kTheme = 'theme_mode';
+  static const _kPageColor = 'page_color';
+  static const _kTextSize = 'reader_text_size';
+  static const _kReaderTipShown = 'reader_tip_shown';
+
+  static const double minTextSize = 14;
+  static const double maxTextSize = 30;
+
+  SharedPreferences? _prefs;
+  bool _languageChosen = false;
+  ThemeMode _theme = ThemeMode.system;
+  PageColor _pageColor = PageColor.normal;
+  double _textSize = 18;
+  bool _readerTipShown = false;
+
+  bool get languageChosen => _languageChosen;
+  ThemeMode get themeMode => _theme;
+  PageColor get pageColor => _pageColor;
+  double get textSize => _textSize;
+  bool get readerTipShown => _readerTipShown;
+
+  Future<void> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    _prefs = prefs;
+    S.lang = prefs.getString(_kLanguage) == AppLang.tr.name ? AppLang.tr : AppLang.en;
+    _languageChosen = prefs.getBool(_kLanguageChosen) ?? false;
+    final theme = prefs.getString(_kTheme);
+    _theme = ThemeMode.values.firstWhere((m) => m.name == theme, orElse: () => ThemeMode.system);
+    final color = prefs.getString(_kPageColor);
+    _pageColor = PageColor.values.firstWhere((c) => c.name == color, orElse: () => PageColor.normal);
+    _textSize = (prefs.getDouble(_kTextSize) ?? 18).clamp(minTextSize, maxTextSize);
+    _readerTipShown = prefs.getBool(_kReaderTipShown) ?? false;
+  }
+
+  /// Also switches [S.lang] so new builds use the chosen language.
+  Future<void> setLanguage(AppLang value) async {
+    S.lang = value;
+    _languageChosen = true;
+    await _prefs?.setString(_kLanguage, value.name);
+    await _prefs?.setBool(_kLanguageChosen, true);
+  }
+
+  Future<void> setThemeMode(ThemeMode value) async {
+    _theme = value;
+    await _prefs?.setString(_kTheme, value.name);
+  }
+
+  Future<void> setPageColor(PageColor value) async {
+    _pageColor = value;
+    await _prefs?.setString(_kPageColor, value.name);
+  }
+
+  Future<void> setTextSize(double value) async {
+    _textSize = value.clamp(minTextSize, maxTextSize);
+    await _prefs?.setDouble(_kTextSize, _textSize);
+  }
+
+  Future<void> setReaderTipShown() async {
+    _readerTipShown = true;
+    await _prefs?.setBool(_kReaderTipShown, true);
+  }
+}

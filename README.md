@@ -1,0 +1,34 @@
+<p align="center"><img src="docs/logo.svg" width="120" alt="Quiet PDF logo"></p>
+
+<h1 align="center">Quiet PDF</h1>
+
+<p align="center"><b>A PDF reader for your phone that reflows text to fit the screen. Fully offline.</b></p>
+
+<p align="center"><a href="https://github.com/Bayraminadresi/quiet-pdf/releases/latest/download/Quiet-PDF-arm64-v8a.apk"><b>⬇ Download Quiet-PDF-arm64-v8a.apk</b></a><br>Android 8+ · 25 MB</p>
+
+---
+
+PDFs are made for paper. On a phone the text is tiny, and you keep zooming and scrolling sideways to follow each line. Quiet PDF has a **reading mode** that takes the text out of the page and lays it out again for your screen, at the size you like. Highlights and notes work in both views.
+
+## What you can do
+
+- **Reading mode**: the text of the PDF, reflowed for the screen. Change the text size, choose normal, sepia or night colors, and switch back to the page you were on with one tap.
+- **Highlights and notes**: press and hold on text, then choose *Highlight* or *Add note*. Four colors. Highlights show on the page and in reading mode.
+- **Export** your highlights, notes and bookmarks as a Markdown file, or share them as text.
+- **Search** the whole document, with every match marked on the page.
+- **Contents, bookmarks and go to page**, plus a page slider and a fast scroll handle.
+- **Night and sepia pages** for reading in the dark.
+- **Continue where you stopped**: every PDF opens on the page you last read.
+- Open PDFs from the app, or from any other app with *Open with* or *Share → Quiet PDF*. Password protected PDFs are supported.
+- English and Turkish. Light, dark or system theme.
+
+## Privacy
+
+- **No internet access.** The app does not have Android's internet permission, so it cannot send your files anywhere.
+- **No permissions at all.** Files are opened with Android's own file picker, so the app only sees the PDFs you choose.
+- **No account, no ads, no analytics, no trackers.** App data is excluded from cloud backups.
+- **Open source.** Anyone can check that the app does exactly what is described here.
+
+> Reading mode works on PDFs that contain real text. Scanned pages are images, so they can only be read in page view.
+
+License: MIT

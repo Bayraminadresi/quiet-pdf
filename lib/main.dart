@@ -1,0 +1,75 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:pdfrx/pdfrx.dart';
+
+import 'screens/home_screen.dart';
+import 'services/library.dart';
+import 'services/native_bridge.dart';
+import 'services/opener.dart';
+import 'services/settings_service.dart';
+import 'strings.dart';
+
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await pdfrxFlutterInitialize();
+  final settings = SettingsService();
+  await settings.load();
+  final library = Library();
+  await library.load();
+  await library.preloadNotes();
+  NativeBridge.docsDir = library.docsDir.path;
+  runApp(QuietPdfApp(settings: settings, library: library));
+}
+
+class QuietPdfApp extends StatefulWidget {
+  final SettingsService settings;
+  final Library library;
+  const QuietPdfApp({super.key, required this.settings, required this.library});
+
+  @override
+  State<QuietPdfApp> createState() => _QuietPdfAppState();
+}
+
+class _QuietPdfAppState extends State<QuietPdfApp> {
+  late final Opener _opener = Opener(
+    navigatorKey: navigatorKey,
+    settings: widget.settings,
+    library: widget.library,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    // A PDF sent while the app is running.
+    NativeBridge.listen(_opener.openPending);
+    // A PDF that started the app.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _opener.openPending(NativeBridge.importIncoming()));
+  }
+
+  /// Rebuilds the whole app after a language or theme change.
+  void _refresh() => setState(() {});
+
+  ThemeData _theme(Brightness b) => ThemeData(
+    useMaterial3: true,
+    colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF3949AB), brightness: b),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      navigatorKey: navigatorKey,
+      title: S.appName,
+      debugShowCheckedModeBanner: false,
+      themeMode: widget.settings.themeMode,
+      theme: _theme(Brightness.light),
+      darkTheme: _theme(Brightness.dark),
+      home: HomeScreen(
+        settings: widget.settings,
+        library: widget.library,
+        opener: _opener,
+        onAppChanged: _refresh,
+      ),
+    );
+  }
+}
