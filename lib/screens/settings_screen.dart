@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../services/app_share.dart';
 import '../services/library.dart';
 import '../services/native_bridge.dart';
 import '../services/settings_service.dart';
 import '../strings.dart';
 import 'home_screen.dart' show formatSize;
+import 'onboarding_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   final SettingsService settings;
@@ -18,6 +20,7 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  SettingsService get _s => widget.settings;
   (int, int)? _usage;
 
   @override
@@ -31,16 +34,51 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (mounted) setState(() => _usage = u);
   }
 
-  Future<void> _setLanguage(AppLang lang) async {
-    await widget.settings.setLanguage(lang);
-    widget.onAppChanged();
-    setState(() {});
-  }
+  Widget _header(String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+    child: Text(
+      text,
+      style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Theme.of(context).colorScheme.primary),
+    ),
+  );
 
-  Future<void> _setTheme(ThemeMode mode) async {
-    await widget.settings.setThemeMode(mode);
-    widget.onAppChanged();
-    setState(() {});
+  Widget _block(String title, Widget child) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [Text(title), const SizedBox(height: 8), SizedBox(width: double.infinity, child: child)],
+    ),
+  );
+
+  Future<void> _shareApp() async {
+    final choice = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.link),
+              title: Text(S.shareAppLink),
+              onTap: () => Navigator.pop(c, 0),
+            ),
+            ListTile(
+              leading: const Icon(Icons.android),
+              title: Text(S.shareAppApk),
+              subtitle: Text(S.shareAppApkSub),
+              onTap: () => Navigator.pop(c, 1),
+            ),
+          ],
+        ),
+      ),
+    );
+    try {
+      if (choice == 0) await AppShare.shareLink();
+      if (choice == 1) await AppShare.shareApk();
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(S.shareFailed)));
+    }
   }
 
   Future<void> _clearAll() async {
@@ -62,75 +100,133 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(S.cleared)));
   }
 
+  void _changed() {
+    widget.onAppChanged();
+    setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    Widget header(String text) => Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-      child: Text(text, style: t.textTheme.titleSmall?.copyWith(color: t.colorScheme.primary)),
-    );
     final usage = _usage;
     return Scaffold(
       appBar: AppBar(title: Text(S.settings)),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 24),
+        padding: const EdgeInsets.only(bottom: 16),
         children: [
-          header(S.language),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: SegmentedButton<AppLang>(
+          _header(S.language),
+          _block(
+            S.language,
+            SegmentedButton<AppLang>(
               segments: const [
                 ButtonSegment(value: AppLang.en, label: Text(S.langEnglish)),
                 ButtonSegment(value: AppLang.tr, label: Text(S.langTurkish)),
               ],
               selected: {S.lang},
-              onSelectionChanged: (s) => _setLanguage(s.first),
+              onSelectionChanged: (v) async {
+                await _s.setLanguage(v.first);
+                _changed();
+              },
             ),
           ),
-          header(S.appearance),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: Text(S.theme, style: t.textTheme.bodyMedium),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: SegmentedButton<ThemeMode>(
+          _header(S.appearance),
+          _block(
+            S.theme,
+            SegmentedButton<ThemeMode>(
               segments: [
-                ButtonSegment(value: ThemeMode.system, label: Text(S.themeSystem)),
-                ButtonSegment(value: ThemeMode.light, label: Text(S.themeLight)),
-                ButtonSegment(value: ThemeMode.dark, label: Text(S.themeDark)),
+                ButtonSegment(
+                  value: ThemeMode.system,
+                  icon: const Icon(Icons.brightness_auto_outlined),
+                  label: Text(S.themeSystem),
+                ),
+                ButtonSegment(value: ThemeMode.light, icon: const Icon(Icons.light_mode_outlined), label: Text(S.themeLight)),
+                ButtonSegment(value: ThemeMode.dark, icon: const Icon(Icons.dark_mode_outlined), label: Text(S.themeDark)),
               ],
-              selected: {widget.settings.themeMode},
-              onSelectionChanged: (s) => _setTheme(s.first),
+              selected: {_s.themeMode},
+              onSelectionChanged: (v) async {
+                await _s.setThemeMode(v.first);
+                _changed();
+              },
             ),
           ),
-          header(S.storage),
+          _block(
+            S.pageColor,
+            SegmentedButton<PageColor>(
+              segments: [
+                ButtonSegment(value: PageColor.normal, label: Text(S.colorNormal)),
+                ButtonSegment(value: PageColor.sepia, label: Text(S.colorSepia)),
+                ButtonSegment(value: PageColor.night, label: Text(S.colorNight)),
+              ],
+              selected: {_s.pageColor},
+              onSelectionChanged: (v) async {
+                await _s.setPageColor(v.first);
+                setState(() {});
+              },
+            ),
+          ),
+          _header(S.reading),
+          _block(
+            S.textSize,
+            Row(
+              children: [
+                const Text('A', style: TextStyle(fontSize: 14)),
+                Expanded(
+                  child: Slider(
+                    min: SettingsService.minTextSize,
+                    max: SettingsService.maxTextSize,
+                    divisions: (SettingsService.maxTextSize - SettingsService.minTextSize).round() ~/ 2,
+                    value: _s.textSize,
+                    label: '${_s.textSize.round()}',
+                    onChanged: (v) async {
+                      await _s.setTextSize(v);
+                      setState(() {});
+                    },
+                  ),
+                ),
+                const Text('A', style: TextStyle(fontSize: 26)),
+              ],
+            ),
+          ),
+          _header(S.storage),
           ListTile(
+            leading: const Icon(Icons.folder_outlined),
             title: Text(usage == null ? '…' : S.storageText(formatSize(usage.$1), usage.$2)),
             subtitle: Text(S.storageWhy),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                onPressed: _clearAll,
-                icon: const Icon(Icons.delete_outline),
-                label: Text(S.clearAll),
+          ListTile(
+            leading: const Icon(Icons.delete_outline),
+            title: Text(S.clearAll),
+            onTap: _clearAll,
+          ),
+          _header(S.about),
+          ListTile(
+            leading: const Icon(Icons.slideshow_outlined),
+            title: Text(S.showTour),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (c) => OnboardingScreen(
+                  settings: _s,
+                  onLanguageChanged: _changed,
+                  onDone: () => Navigator.of(c).pop(),
+                ),
               ),
             ),
           ),
-          header(S.privacy),
-          ListTile(leading: const Icon(Icons.wifi_off), title: Text(S.privacyText)),
-          header(S.about),
-          ListTile(title: Text(S.version), trailing: const Text(S.appVersion)),
           ListTile(
+            leading: const Icon(Icons.ios_share),
+            title: Text(S.shareApp),
+            onTap: _shareApp,
+          ),
+          ListTile(
+            leading: const Icon(Icons.code),
             title: Text(S.sourceCode),
             subtitle: const Text(S.githubUrl),
-            trailing: const Icon(Icons.open_in_new, size: 20),
             onTap: () => NativeBridge.openUrl(S.githubUrl),
           ),
-          ListTile(title: Text(S.licenseLabel), trailing: const Text(S.license)),
+          ListTile(
+            leading: const Icon(Icons.info_outline),
+            title: Text(S.version),
+            subtitle: const Text('${S.appVersion} · ${S.license}'),
+          ),
         ],
       ),
     );

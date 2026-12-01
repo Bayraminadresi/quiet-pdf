@@ -79,6 +79,9 @@ class NativeBridge {
   static Future<void> shareText(String text, {String subject = ''}) =>
       _channel.invokeMethod<void>('shareText', {'text': text, 'subject': subject});
 
+  /// Path of the installed APK, for "Share the app".
+  static Future<String?> apkPath() => _channel.invokeMethod<String>('apkPath');
+
   static Future<bool> openUrl(String url) async =>
       await _channel.invokeMethod<bool>('openUrl', {'url': url}) ?? false;
 }

@@ -8,7 +8,7 @@ enum PageColor { normal, sepia, night }
 
 class SettingsService {
   static const _kLanguage = 'language';
-  static const _kLanguageChosen = 'language_chosen';
+  static const _kOnboardingDone = 'onboarding_done';
   static const _kTheme = 'theme_mode';
   static const _kPageColor = 'page_color';
   static const _kTextSize = 'reader_text_size';
@@ -18,13 +18,13 @@ class SettingsService {
   static const double maxTextSize = 30;
 
   SharedPreferences? _prefs;
-  bool _languageChosen = false;
+  bool _onboardingDone = false;
   ThemeMode _theme = ThemeMode.system;
   PageColor _pageColor = PageColor.normal;
   double _textSize = 18;
   bool _readerTipShown = false;
 
-  bool get languageChosen => _languageChosen;
+  bool get onboardingDone => _onboardingDone;
   ThemeMode get themeMode => _theme;
   PageColor get pageColor => _pageColor;
   double get textSize => _textSize;
@@ -34,7 +34,7 @@ class SettingsService {
     final prefs = await SharedPreferences.getInstance();
     _prefs = prefs;
     S.lang = prefs.getString(_kLanguage) == AppLang.tr.name ? AppLang.tr : AppLang.en;
-    _languageChosen = prefs.getBool(_kLanguageChosen) ?? false;
+    _onboardingDone = prefs.getBool(_kOnboardingDone) ?? false;
     final theme = prefs.getString(_kTheme);
     _theme = ThemeMode.values.firstWhere((m) => m.name == theme, orElse: () => ThemeMode.system);
     final color = prefs.getString(_kPageColor);
@@ -46,9 +46,12 @@ class SettingsService {
   /// Also switches [S.lang] so new builds use the chosen language.
   Future<void> setLanguage(AppLang value) async {
     S.lang = value;
-    _languageChosen = true;
     await _prefs?.setString(_kLanguage, value.name);
-    await _prefs?.setBool(_kLanguageChosen, true);
+  }
+
+  Future<void> setOnboardingDone(bool value) async {
+    _onboardingDone = value;
+    await _prefs?.setBool(_kOnboardingDone, value);
   }
 
   Future<void> setThemeMode(ThemeMode value) async {

@@ -31,9 +31,6 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     widget.opener.changes.addListener(_onChanged);
-    if (!widget.settings.languageChosen) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _askLanguage());
-    }
   }
 
   @override
@@ -44,32 +41,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _onChanged() {
     if (mounted) setState(() {});
-  }
-
-  Future<void> _askLanguage() async {
-    final lang = await showDialog<AppLang>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => SimpleDialog(
-        title: Text(S.languageTitle),
-        children: [
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx, AppLang.en),
-            child: const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text(S.langEnglish)),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx, AppLang.tr),
-            child: const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text(S.langTurkish)),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-            child: Text(S.languageText, style: Theme.of(ctx).textTheme.bodySmall),
-          ),
-        ],
-      ),
-    );
-    await widget.settings.setLanguage(lang ?? AppLang.en);
-    widget.onAppChanged();
   }
 
   Future<void> _remove(RecentDoc doc) async {
@@ -126,44 +97,56 @@ class _HomeScreenState extends State<HomeScreen> {
         title: const Text(S.appName),
         actions: [IconButton(tooltip: S.settings, icon: const Icon(Icons.settings_outlined), onPressed: _openSettings)],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: widget.opener.pick,
-        icon: const Icon(Icons.folder_open),
-        label: Text(S.openPdf),
-      ),
-      body: docs.isEmpty ? _empty(context) : _list(context, docs),
+      body: SafeArea(child: docs.isEmpty ? _empty(context) : _list(context, docs)),
     );
   }
 
+  Widget _openButton() => FilledButton.icon(
+    style: FilledButton.styleFrom(minimumSize: const Size(240, 56)),
+    onPressed: widget.opener.pick,
+    icon: const Icon(Icons.folder_open_outlined),
+    label: Text(S.openPdf),
+  );
+
+  Widget _tips(ColorScheme scheme) => Card.filled(
+    margin: EdgeInsets.zero,
+    child: Column(
+      children: [
+        ListTile(leading: Icon(Icons.share_outlined, color: scheme.primary), title: Text(S.tipShare)),
+        ListTile(leading: Icon(Icons.wifi_off, color: scheme.primary), title: Text(S.tipOffline)),
+        ListTile(leading: Icon(Icons.block, color: scheme.primary), title: Text(S.tipNoAds)),
+      ],
+    ),
+  );
+
   Widget _empty(BuildContext context) {
-    final t = Theme.of(context);
-    Widget tip(IconData icon, String text) => Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 20, color: t.colorScheme.primary),
-          const SizedBox(width: 12),
-          Expanded(child: Text(text, style: t.textTheme.bodyMedium)),
-        ],
-      ),
-    );
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(32, 24, 32, 96),
+        padding: const EdgeInsets.all(24),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
+          constraints: const BoxConstraints(maxWidth: 480),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.menu_book_outlined, size: 56, color: t.colorScheme.primary),
-              const SizedBox(height: 16),
-              Text(S.emptyTitle, style: t.textTheme.headlineSmall),
+              Container(
+                width: 112,
+                height: 112,
+                decoration: BoxDecoration(color: scheme.primaryContainer, shape: BoxShape.circle),
+                child: Icon(Icons.chrome_reader_mode_outlined, size: 56, color: scheme.onPrimaryContainer),
+              ),
+              const SizedBox(height: 24),
+              Text(S.homeTitle, textAlign: TextAlign.center, style: theme.textTheme.headlineSmall),
               const SizedBox(height: 8),
-              Text(S.emptyText, style: t.textTheme.bodyLarge),
-              const SizedBox(height: 12),
-              tip(Icons.wifi_off, S.tipOffline),
-              tip(Icons.block, S.tipNoAds),
+              Text(
+                S.homeText,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 28),
+              _openButton(),
+              const SizedBox(height: 28),
+              _tips(scheme),
             ],
           ),
         ),
@@ -172,49 +155,73 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _list(BuildContext context, List<RecentDoc> docs) {
-    final t = Theme.of(context);
-    return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 96),
-      itemCount: docs.length + 1,
-      itemBuilder: (context, i) {
-        if (i == 0) {
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: Text(S.recent, style: t.textTheme.titleSmall?.copyWith(color: t.colorScheme.primary)),
-          );
-        }
-        final d = docs[i - 1];
-        final notes = widget.library.cachedNotes(d.id);
-        final parts = <String>[
-          if (d.pageCount > 0) S.progress(d.lastPage, d.pageCount),
-          _size(d.size),
-          if (notes != null && !notes.isEmpty) S.notesCount(notes.highlights.length, notes.bookmarks.length),
-        ];
-        final progress = d.pageCount > 0 ? d.lastPage / d.pageCount : 0.0;
-        return ListTile(
-          leading: Icon(Icons.picture_as_pdf_outlined, size: 32, color: t.colorScheme.primary),
-          title: Text(d.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 2),
-              Text(parts.join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis),
-              if (d.pageCount > 0) ...[
-                const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(2),
-                  child: LinearProgressIndicator(value: progress.clamp(0.0, 1.0), minHeight: 3),
-                ),
-              ],
-            ],
-          ),
-          trailing: PopupMenuButton<String>(
-            onSelected: (_) => _remove(d),
-            itemBuilder: (_) => [PopupMenuItem(value: 'remove', child: Text(S.removeFromList))],
-          ),
-          onTap: () => widget.opener.openRecent(d),
-        );
-      },
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          children: [
+            Center(child: _openButton()),
+            const SizedBox(height: 24),
+            Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 8),
+              child: Text(S.recent, style: theme.textTheme.titleSmall?.copyWith(color: scheme.primary)),
+            ),
+            Card.filled(
+              margin: EdgeInsets.zero,
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  for (final (i, d) in docs.indexed) ...[
+                    if (i > 0) Divider(height: 1, indent: 72, color: scheme.outlineVariant),
+                    _docTile(theme, scheme, d),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _docTile(ThemeData theme, ColorScheme scheme, RecentDoc d) {
+    final notes = widget.library.cachedNotes(d.id);
+    final parts = <String>[
+      if (d.pageCount > 0) S.progress(d.lastPage, d.pageCount),
+      formatSize(d.size),
+      if (notes != null && !notes.isEmpty) S.notesCount(notes.highlights.length, notes.bookmarks.length),
+    ];
+    final progress = d.pageCount > 0 ? d.lastPage / d.pageCount : 0.0;
+    return ListTile(
+      leading: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(color: scheme.primaryContainer, shape: BoxShape.circle),
+        child: Icon(Icons.picture_as_pdf_outlined, size: 22, color: scheme.onPrimaryContainer),
+      ),
+      title: Text(d.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 2),
+          Text(parts.join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis),
+          if (d.pageCount > 0) ...[
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: LinearProgressIndicator(value: progress.clamp(0.0, 1.0), minHeight: 3),
+            ),
+          ],
+        ],
+      ),
+      trailing: PopupMenuButton<String>(
+        onSelected: (_) => _remove(d),
+        itemBuilder: (_) => [PopupMenuItem(value: 'remove', child: Text(S.removeFromList))],
+      ),
+      onTap: () => widget.opener.openRecent(d),
     );
   }
 }
@@ -225,4 +232,3 @@ String formatSize(int bytes) {
   return '$bytes B';
 }
 
-String _size(int bytes) => formatSize(bytes);

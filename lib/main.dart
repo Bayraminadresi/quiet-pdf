@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import 'screens/home_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'services/library.dart';
 import 'services/native_bridge.dart';
 import 'services/opener.dart';
@@ -64,12 +65,22 @@ class _QuietPdfAppState extends State<QuietPdfApp> {
       themeMode: widget.settings.themeMode,
       theme: _theme(Brightness.light),
       darkTheme: _theme(Brightness.dark),
-      home: HomeScreen(
-        settings: widget.settings,
-        library: widget.library,
-        opener: _opener,
-        onAppChanged: _refresh,
-      ),
+      home: widget.settings.onboardingDone
+          ? _home()
+          : Builder(
+              builder: (context) => OnboardingScreen(
+                settings: widget.settings,
+                onLanguageChanged: _refresh,
+                onDone: () async {
+                  await widget.settings.setOnboardingDone(true);
+                  if (!context.mounted) return;
+                  Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => _home()));
+                },
+              ),
+            ),
     );
   }
+
+  Widget _home() =>
+      HomeScreen(settings: widget.settings, library: widget.library, opener: _opener, onAppChanged: _refresh);
 }

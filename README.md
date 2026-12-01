@@ -20,7 +20,8 @@ PDFs are made for paper. On a phone the text is tiny, and you keep zooming and s
 - **Night and sepia pages** for reading in the dark.
 - **Continue where you stopped**: every PDF opens on the page you last read.
 - Open PDFs from the app, or from any other app with *Open with* or *Share → Quiet PDF*. Password protected PDFs are supported.
-- English and Turkish. Light, dark or system theme.
+- **Share the app** from Settings: send the download link, or the app file itself over Quick Share or Bluetooth, without internet.
+- English and Turkish. Light, dark or system theme. A short tour on first start.
 
 ## Privacy
 

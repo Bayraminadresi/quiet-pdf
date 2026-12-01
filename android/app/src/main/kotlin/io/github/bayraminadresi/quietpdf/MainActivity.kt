@@ -136,6 +136,7 @@ class MainActivity : FlutterActivity() {
                 }
                 result.success(null)
             }
+            "apkPath" -> result.success(applicationInfo.sourceDir)
             "openUrl" -> {
                 val url = call.argument<String>("url") ?: ""
                 val ok = try {
