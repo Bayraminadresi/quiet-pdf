@@ -165,7 +165,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           _header(S.reading),
           _block(
-            S.textSize,
+            S.pageLayout,
+            SegmentedButton<PageLayout>(
+              segments: [
+                ButtonSegment(
+                  value: PageLayout.scroll,
+                  icon: const Icon(Icons.swap_vert),
+                  label: Text(S.layoutScroll),
+                ),
+                ButtonSegment(
+                  value: PageLayout.pages,
+                  icon: const Icon(Icons.auto_stories_outlined),
+                  label: Text(S.layoutPages),
+                ),
+              ],
+              selected: {_s.pageLayout},
+              onSelectionChanged: (v) async {
+                await _s.setPageLayout(v.first);
+                setState(() {});
+              },
+            ),
+          ),
+          SwitchListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+            secondary: const Icon(Icons.light_mode_outlined),
+            title: Text(S.keepScreenOn),
+            subtitle: Text(S.keepScreenOnSub),
+            value: _s.keepScreenOn,
+            onChanged: (v) async {
+              await _s.setKeepScreenOn(v);
+              setState(() {});
+            },
+          ),
+          const SizedBox(height: 8),
+          _block(
+            S.readingModeText,
             Row(
               children: [
                 const Text('A', style: TextStyle(fontSize: 14)),

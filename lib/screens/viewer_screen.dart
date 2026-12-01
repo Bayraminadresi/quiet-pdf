@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../models/notes.dart';
+import '../models/search_text.dart';
 import '../services/doc_notes_controller.dart';
 import '../services/library.dart';
 import '../services/native_bridge.dart';
@@ -16,13 +17,17 @@ import '../widgets/menu_labels.dart';
 import '../widgets/notes_sheet.dart';
 import '../widgets/page_colors.dart';
 import 'reader_screen.dart';
+import 'thumbnails_screen.dart';
 
 class ViewerScreen extends StatefulWidget {
   final RecentDoc doc;
   final SettingsService settings;
   final Library library;
 
-  const ViewerScreen({super.key, required this.doc, required this.settings, required this.library});
+  /// Opens on this page instead of the last read one (for example from a search result).
+  final int? startPage;
+
+  const ViewerScreen({super.key, required this.doc, required this.settings, required this.library, this.startPage});
 
   @override
   State<ViewerScreen> createState() => _ViewerScreenState();
@@ -33,7 +38,8 @@ class _ViewerScreenState extends State<ViewerScreen> {
   final TextEditingController _searchText = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
 
-  PdfTextSearcher? _searcher;
+  PdfTextSearchSession? _searcher;
+  Timer? _searchDebounce;
   DocNotesController? _notes;
   Future<List<PdfOutlineNode>>? _outline;
 
@@ -52,6 +58,8 @@ class _ViewerScreenState extends State<ViewerScreen> {
 
   int get _initialPage {
     final d = widget.doc;
+    final start = widget.startPage;
+    if (start != null && start >= 1 && (d.pageCount == 0 || start <= d.pageCount)) return start;
     return (d.pageCount > 0 && d.lastPage >= 1 && d.lastPage <= d.pageCount) ? d.lastPage : 1;
   }
 
@@ -61,6 +69,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
   void initState() {
     super.initState();
     _loadNotes();
+    if (widget.settings.keepScreenOn) NativeBridge.setKeepScreenOn(true);
   }
 
   Future<void> _loadNotes() async {
@@ -82,6 +91,8 @@ class _ViewerScreenState extends State<ViewerScreen> {
   @override
   void dispose() {
     _saveTimer?.cancel();
+    _searchDebounce?.cancel();
+    if (widget.settings.keepScreenOn) NativeBridge.setKeepScreenOn(false);
     if (_pageCount > 0) {
       unawaited(widget.library.updateProgress(widget.doc.id, page: _page, pageCount: _pageCount));
     }
@@ -96,7 +107,9 @@ class _ViewerScreenState extends State<ViewerScreen> {
   // Viewer callbacks
 
   void _onReady(PdfDocument document, PdfViewerController controller) {
-    final searcher = PdfTextSearcher(controller)..addListener(_onSearchChanged);
+    // Scans a text-only index first and loads character positions only for pages that match.
+    final searcher = PdfTextSearchSession(controller, useCompactText: true, contextLength: 0)
+      ..addListener(_onSearchChanged);
     setState(() {
       _ready = true;
       _pageCount = document.pages.length;
@@ -105,6 +118,12 @@ class _ViewerScreenState extends State<ViewerScreen> {
       if (_page > _pageCount) _page = 1;
     });
     widget.library.updateProgress(widget.doc.id, page: _page, pageCount: _pageCount);
+    // Prepare the text for searching from the home screen, once per file.
+    if (!widget.library.textIndex.has(widget.doc.id)) {
+      Future<void>.delayed(const Duration(seconds: 2), () {
+        if (mounted && _ready) widget.library.textIndex.fromDocument(widget.doc.id, document);
+      });
+    }
   }
 
   void _onPageChanged(int? page) {
@@ -295,9 +314,24 @@ class _ViewerScreenState extends State<ViewerScreen> {
       return true;
     }
     if (controller.textSelectionDelegate.hasSelectedText) return false;
+    // Page by page: a tap near the left or right edge turns the page, like in a book.
+    if (_paged && _ready) {
+      final w = controller.viewSize.width;
+      final x = d.localPosition.dx;
+      if (x < w * 0.22) {
+        _goTo(_page - 1);
+        return true;
+      }
+      if (x > w * 0.78) {
+        _goTo(_page + 1);
+        return true;
+      }
+    }
     if (!_searching) setState(() => _chrome = !_chrome);
     return false;
   }
+
+  bool get _paged => widget.settings.pageLayout == PageLayout.pages;
 
   void _onLinkTap(PdfLink link) {
     final dest = link.dest;
@@ -325,14 +359,52 @@ class _ViewerScreenState extends State<ViewerScreen> {
     setState(() => _searching = false);
   }
 
+  /// Waits until typing pauses, so the document is not scanned again for every letter.
   void _onSearchInput(String text) {
-    final s = _searcher;
-    if (s == null) return;
-    if (text.trim().isEmpty) {
-      s.resetTextSearch();
-    } else {
-      s.startTextSearch(text.trim(), caseInsensitive: true, goToFirstMatch: true, startPageNumber: _page);
+    _searchDebounce?.cancel();
+    final q = cleanQuery(text);
+    if (q.length < 2) {
+      _searcher?.resetTextSearch();
+      setState(() {});
+      return;
     }
+    _searchDebounce = Timer(const Duration(milliseconds: 280), () => _runSearch(q));
+  }
+
+  void _runSearch(String q) {
+    final s = _searcher;
+    if (s == null || !mounted) return;
+    s.startTextSearch(searchPattern(q), goToFirstMatch: true, searchImmediately: true, startPageNumber: _page);
+  }
+
+  Future<void> _openThumbnails() async {
+    if (!_ready) return;
+    final page = await Navigator.of(context).push<int>(
+      MaterialPageRoute(
+        builder: (_) => ThumbnailsScreen(
+          document: _controller.document,
+          currentPage: _page,
+          bookmarks: _notes?.notes.bookmarks ?? const {},
+          pageColor: widget.settings.pageColor,
+        ),
+      ),
+    );
+    if (page != null && mounted) _goTo(page);
+  }
+
+  Future<void> _print() async {
+    final ok = await NativeBridge.printPdf(widget.doc.path, widget.doc.title);
+    if (!ok && mounted) _snack(S.printFailed);
+  }
+
+  Future<void> _togglePaged() async {
+    final page = _page;
+    await widget.settings.setPageLayout(_paged ? PageLayout.scroll : PageLayout.pages);
+    setState(() {});
+    // The layout changes; stay on the same page.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _ready) _goTo(page);
+    });
   }
 
   Future<void> _goToPageDialog() async {
@@ -455,6 +527,10 @@ class _ViewerScreenState extends State<ViewerScreen> {
           passwordProvider: _askPassword,
           params: PdfViewerParams(
             backgroundColor: colors.background,
+            layoutStrategy: _paged
+                ? const SequentialPagesLayout(scrollDirection: Axis.horizontal, fitMode: PdfFitMode.fit)
+                : const SequentialPagesLayout(),
+            paging: _paged ? const PdfPaging() : null,
             pageImageColorFilter: colors.filter,
             onViewerReady: _onReady,
             onPageChanged: _onPageChanged,
@@ -526,6 +602,12 @@ class _ViewerScreenState extends State<ViewerScreen> {
                 _openNotes();
               case 'goto':
                 _goToPageDialog();
+              case 'pages':
+                _openThumbnails();
+              case 'paged':
+                _togglePaged();
+              case 'print':
+                _print();
               case 'normal':
                 _setPageColor(PageColor.normal);
               case 'sepia':
@@ -541,10 +623,22 @@ class _ViewerScreenState extends State<ViewerScreen> {
               child: ListTile(leading: const Icon(Icons.toc), title: Text(S.contentsAndNotes)),
             ),
             PopupMenuItem(
+              value: 'pages',
+              enabled: _ready,
+              child: ListTile(leading: const Icon(Icons.grid_view), title: Text(S.pages)),
+            ),
+            PopupMenuItem(
               value: 'goto',
               enabled: _ready,
               child: ListTile(leading: const Icon(Icons.pin_outlined), title: Text(S.goToPage)),
             ),
+            PopupMenuItem(
+              value: 'print',
+              enabled: _ready,
+              child: ListTile(leading: const Icon(Icons.print_outlined), title: Text(S.print)),
+            ),
+            const PopupMenuDivider(),
+            CheckedPopupMenuItem(value: 'paged', checked: _paged, enabled: _ready, child: Text(S.pagesMode)),
             const PopupMenuDivider(),
             PopupMenuItem(enabled: false, height: 32, child: Text(S.pageColor)),
             for (final (value, c, label) in [
@@ -559,14 +653,17 @@ class _ViewerScreenState extends State<ViewerScreen> {
     );
   }
 
-  PreferredSizeWidget _searchBar(PdfTextSearcher? s) {
+  PreferredSizeWidget _searchBar(PdfTextSearchSession? s) {
     final count = s == null || !s.hasMatches ? 0 : s.matches.length;
     final current = s?.currentIndex;
     final String status;
-    if (s == null || _searchText.text.trim().isEmpty) {
+    final typed = cleanQuery(_searchText.text);
+    if (s == null || typed.isEmpty) {
       status = '';
+    } else if (typed.length < 2) {
+      status = S.searchMinChars;
     } else if (count == 0) {
-      status = s.isSearching ? S.searching : S.noMatches;
+      status = s.isSearching || (_searchDebounce?.isActive ?? false) ? S.searching : S.noMatches;
     } else {
       status = '${(current ?? 0) + 1}/$count${s.isSearching ? '…' : ''}';
     }
@@ -629,6 +726,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
                       )
                     : const SizedBox(),
               ),
+              IconButton(tooltip: S.pages, icon: const Icon(Icons.grid_view), onPressed: _openThumbnails),
               IconButton(tooltip: S.contentsAndNotes, icon: const Icon(Icons.toc), onPressed: _openNotes),
             ],
           ),

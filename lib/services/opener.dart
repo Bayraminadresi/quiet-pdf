@@ -97,25 +97,25 @@ class Opener {
     }
   }
 
-  /// Opens a document from the recent list.
-  Future<void> openRecent(RecentDoc doc) async {
+  /// Opens a document from the recent list, optionally on a given page (from a search result).
+  Future<void> openRecent(RecentDoc doc, {int? page}) async {
     if (!await File(doc.path).exists()) {
       _snack(S.fileMissing);
       return;
     }
     final updated = await library.touch(id: doc.id, name: doc.name, path: doc.path, size: doc.size);
     changes.value++;
-    await _show(updated);
+    await _show(updated, page: page);
   }
 
-  Future<void> _show(RecentDoc doc) async {
+  Future<void> _show(RecentDoc doc, {int? page}) async {
     final nav = navigatorKey.currentState;
     if (nav == null) return;
     // Only one document at a time: go back to the list first.
     nav.popUntil((r) => r.isFirst);
     await nav.push(
       MaterialPageRoute<void>(
-        builder: (_) => ViewerScreen(doc: doc, settings: settings, library: library),
+        builder: (_) => ViewerScreen(doc: doc, settings: settings, library: library, startPage: page),
       ),
     );
     changes.value++;

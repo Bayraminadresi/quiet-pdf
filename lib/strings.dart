@@ -8,7 +8,7 @@ class S {
   static String _t(String en, String tr) => lang == AppLang.tr ? tr : en;
 
   static const String appName = 'Quiet PDF';
-  static const String appVersion = '1.0.2';
+  static const String appVersion = '1.1.0';
   static const String githubUrl = 'https://github.com/Bayraminadresi/quiet-pdf';
   static const String license = 'MIT';
 
@@ -94,6 +94,12 @@ class S {
   static String get colorSepia => _t('Sepia', 'Sepya');
   static String get colorNight => _t('Night', 'Gece');
   static String get loadFailed => _t('This PDF could not be displayed.', 'Bu PDF gösterilemedi.');
+
+  static String get pages => _t('Pages', 'Sayfalar');
+  static String get print => _t('Print', 'Yazdır');
+  static String get printFailed => _t('Printing could not start', 'Yazdırma başlatılamadı');
+  static String get pagesMode => _t('Page by page', 'Sayfa sayfa çevir');
+  static String get searchMinChars => _t('Type at least 2 letters', 'En az 2 harf yaz');
 
   // Highlights
   static String get highlight => _t('Highlight', 'Vurgula');
@@ -185,8 +191,24 @@ class S {
   static String get chipOpenSource => _t('Open source', 'Açık kaynak');
   static String get demoNote => _t('Remember this', 'Bunu unutma');
 
+  // Home search
+  static String get homeSearchHint => _t('Search your PDFs', 'PDF\'lerinde ara');
+  static String get resultFiles => _t('File names', 'Dosya adları');
+  static String get resultInside => _t('Inside files', 'Dosyaların içinde');
+  static String searchingFiles(int done, int total) => _t('Searching files… $done/$total', 'Dosyalar taranıyor… $done/$total');
+  static String get noResults => _t('Nothing found', 'Sonuç bulunamadı');
+  static String moreMatches(int n) => _t(n == 1 ? '1 more match' : '$n more matches', '$n eşleşme daha');
+  static String get unreadable => _t('could not be searched (password protected?)', 'taranamadı (parolalı olabilir)');
+
   // Settings
-  static String get reading => _t('Reading mode', 'Okuma modu');
+  static String get reading => _t('Reading', 'Okuma');
+  static String get pageLayout => _t('Page view', 'Sayfa görünümü');
+  static String get layoutScroll => _t('Scroll', 'Kaydır');
+  static String get layoutPages => _t('Page by page', 'Sayfa sayfa');
+  static String get keepScreenOn => _t('Keep the screen on while reading', 'Okurken ekranı açık tut');
+  static String get keepScreenOnSub =>
+      _t('The screen does not turn off while a PDF is open.', 'PDF açıkken ekran kapanmaz.');
+  static String get readingModeText => _t('Reading mode text size', 'Okuma modu yazı boyutu');
   static String get showTour => _t('Show the tour again', 'Tanıtımı tekrar göster');
   static String get shareApp => _t('Share the app', 'Uygulamayı paylaş');
   static String get shareAppLink => _t('Share download link', 'İndirme bağlantısını paylaş');

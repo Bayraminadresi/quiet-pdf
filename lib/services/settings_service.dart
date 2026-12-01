@@ -6,6 +6,9 @@ import '../strings.dart';
 /// How PDF pages and reading mode text are colored.
 enum PageColor { normal, sepia, night }
 
+/// Page view layout: one long scroll, or one page at a time like a book.
+enum PageLayout { scroll, pages }
+
 class SettingsService {
   static const _kLanguage = 'language';
   static const _kOnboardingDone = 'onboarding_done';
@@ -13,6 +16,8 @@ class SettingsService {
   static const _kPageColor = 'page_color';
   static const _kTextSize = 'reader_text_size';
   static const _kReaderTipShown = 'reader_tip_shown';
+  static const _kKeepScreenOn = 'keep_screen_on';
+  static const _kPageLayout = 'page_layout';
 
   static const double minTextSize = 14;
   static const double maxTextSize = 30;
@@ -23,12 +28,16 @@ class SettingsService {
   PageColor _pageColor = PageColor.normal;
   double _textSize = 18;
   bool _readerTipShown = false;
+  bool _keepScreenOn = false;
+  PageLayout _pageLayout = PageLayout.scroll;
 
   bool get onboardingDone => _onboardingDone;
   ThemeMode get themeMode => _theme;
   PageColor get pageColor => _pageColor;
   double get textSize => _textSize;
   bool get readerTipShown => _readerTipShown;
+  bool get keepScreenOn => _keepScreenOn;
+  PageLayout get pageLayout => _pageLayout;
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -41,6 +50,9 @@ class SettingsService {
     _pageColor = PageColor.values.firstWhere((c) => c.name == color, orElse: () => PageColor.normal);
     _textSize = (prefs.getDouble(_kTextSize) ?? 18).clamp(minTextSize, maxTextSize);
     _readerTipShown = prefs.getBool(_kReaderTipShown) ?? false;
+    _keepScreenOn = prefs.getBool(_kKeepScreenOn) ?? false;
+    final layout = prefs.getString(_kPageLayout);
+    _pageLayout = PageLayout.values.firstWhere((l) => l.name == layout, orElse: () => PageLayout.scroll);
   }
 
   /// Also switches [S.lang] so new builds use the chosen language.
@@ -72,5 +84,15 @@ class SettingsService {
   Future<void> setReaderTipShown() async {
     _readerTipShown = true;
     await _prefs?.setBool(_kReaderTipShown, true);
+  }
+
+  Future<void> setKeepScreenOn(bool value) async {
+    _keepScreenOn = value;
+    await _prefs?.setBool(_kKeepScreenOn, value);
+  }
+
+  Future<void> setPageLayout(PageLayout value) async {
+    _pageLayout = value;
+    await _prefs?.setString(_kPageLayout, value.name);
   }
 }

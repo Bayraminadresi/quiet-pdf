@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../models/notes.dart';
+import 'text_index.dart';
 
 /// A PDF in the recent list. [id] is the SHA-256 of the file's bytes, so the
 /// same PDF opened from two places shares its reading position and notes.
@@ -73,6 +74,9 @@ class Library {
   static const int maxRecent = 60;
 
   late Directory _root;
+
+  /// Page texts for searching inside files from the home screen.
+  late TextIndex textIndex;
   final List<RecentDoc> _docs = [];
   final Map<String, DocNotes> _notesCache = {};
 
@@ -87,6 +91,7 @@ class Library {
     _root = root ?? await getApplicationSupportDirectory();
     await docsDir.create(recursive: true);
     await _notesDir.create(recursive: true);
+    textIndex = TextIndex(Directory(p.join(_root.path, 'text')));
     _docs.clear();
     try {
       if (await _listFile.exists()) {
@@ -103,6 +108,7 @@ class Library {
     }
     _docs.sort((a, b) => b.lastOpened.compareTo(a.lastOpened));
     await _deleteOrphanCopies();
+    await textIndex.keepOnly({for (final d in _docs) d.id});
   }
 
   RecentDoc? byId(String id) {
@@ -127,6 +133,7 @@ class Library {
     while (_docs.length > maxRecent) {
       final dropped = _docs.removeLast();
       await _deleteCopy(dropped);
+      await textIndex.remove(dropped.id);
     }
     await _save();
     return doc;
@@ -144,6 +151,7 @@ class Library {
     final doc = byId(id);
     _docs.removeWhere((d) => d.id == id);
     if (doc != null) await _deleteCopy(doc);
+    await textIndex.remove(id);
     if (deleteNotes) await _deleteNotes(id);
     await _save();
   }
@@ -151,6 +159,7 @@ class Library {
   Future<void> clearAll() async {
     _docs.clear();
     _notesCache.clear();
+    await textIndex.clear();
     for (final dir in [docsDir, _notesDir]) {
       if (await dir.exists()) await dir.delete(recursive: true);
       await dir.create(recursive: true);

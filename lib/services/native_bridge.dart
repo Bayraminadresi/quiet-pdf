@@ -79,6 +79,17 @@ class NativeBridge {
   static Future<void> shareText(String text, {String subject = ''}) =>
       _channel.invokeMethod<void>('shareText', {'text': text, 'subject': subject});
 
+  /// Keeps the screen from turning off while a document is open.
+  static Future<void> setKeepScreenOn(bool on) async {
+    try {
+      await _channel.invokeMethod<void>('setKeepScreenOn', {'on': on});
+    } catch (_) {}
+  }
+
+  /// Opens Android's print screen for a PDF file. Returns false if it could not start.
+  static Future<bool> printPdf(String path, String name) async =>
+      await _channel.invokeMethod<bool>('printPdf', {'path': path, 'name': name}) ?? false;
+
   /// Path of the installed APK, for "Share the app".
   static Future<String?> apkPath() => _channel.invokeMethod<String>('apkPath');
 

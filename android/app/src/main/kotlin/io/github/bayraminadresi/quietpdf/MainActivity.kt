@@ -8,7 +8,16 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.CancellationSignal
+import android.os.ParcelFileDescriptor
+import android.print.PageRange
+import android.print.PrintAttributes
+import android.print.PrintDocumentAdapter
+import android.print.PrintDocumentInfo
+import android.print.PrintManager
 import android.provider.OpenableColumns
+import android.view.WindowManager
+import java.io.FileOutputStream
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
@@ -137,6 +146,27 @@ class MainActivity : FlutterActivity() {
                 result.success(null)
             }
             "apkPath" -> result.success(applicationInfo.sourceDir)
+            "setKeepScreenOn" -> {
+                val on = call.argument<Boolean>("on") == true
+                if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                result.success(null)
+            }
+            "printPdf" -> {
+                val path = call.argument<String>("path")
+                val name = call.argument<String>("name") ?: "document"
+                if (path.isNullOrEmpty() || !File(path).exists()) {
+                    result.success(false)
+                    return
+                }
+                try {
+                    val pm = getSystemService(PRINT_SERVICE) as PrintManager
+                    pm.print(name, PdfPrintAdapter(File(path), name), PrintAttributes.Builder().build())
+                    result.success(true)
+                } catch (e: Exception) {
+                    result.success(false)
+                }
+            }
             "openUrl" -> {
                 val url = call.argument<String>("url") ?: ""
                 val ok = try {
@@ -255,6 +285,43 @@ class MainActivity : FlutterActivity() {
             return mapOf("id" to id, "name" to name, "path" to target.absolutePath, "size" to size)
         } finally {
             if (tmp.exists()) tmp.delete()
+        }
+    }
+
+    /** Hands the PDF file as it is to Android's print framework (works with any printer service, offline). */
+    private class PdfPrintAdapter(private val file: File, private val name: String) : PrintDocumentAdapter() {
+        override fun onLayout(
+            oldAttributes: PrintAttributes?,
+            newAttributes: PrintAttributes,
+            cancellationSignal: CancellationSignal?,
+            callback: LayoutResultCallback,
+            extras: Bundle?,
+        ) {
+            if (cancellationSignal?.isCanceled == true) {
+                callback.onLayoutCancelled()
+                return
+            }
+            val info = PrintDocumentInfo.Builder(if (name.endsWith(".pdf", true)) name else "$name.pdf")
+                .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
+                .build()
+            callback.onLayoutFinished(info, oldAttributes != newAttributes)
+        }
+
+        override fun onWrite(
+            pages: Array<out PageRange>?,
+            destination: ParcelFileDescriptor,
+            cancellationSignal: CancellationSignal?,
+            callback: WriteResultCallback,
+        ) {
+            try {
+                file.inputStream().use { input ->
+                    FileOutputStream(destination.fileDescriptor).use { output -> input.copyTo(output) }
+                }
+                if (cancellationSignal?.isCanceled == true) callback.onWriteCancelled()
+                else callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+            } catch (e: Exception) {
+                callback.onWriteFailed(e.message)
+            }
         }
     }
 
