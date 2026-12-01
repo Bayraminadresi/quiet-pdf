@@ -8,7 +8,7 @@ class S {
   static String _t(String en, String tr) => lang == AppLang.tr ? tr : en;
 
   static const String appName = 'Quiet PDF';
-  static const String appVersion = '1.0.1';
+  static const String appVersion = '1.0.2';
   static const String githubUrl = 'https://github.com/Bayraminadresi/quiet-pdf';
   static const String license = 'MIT';
 
@@ -33,9 +33,6 @@ class S {
   static String get language => _t('Language', 'Dil');
   static const String langEnglish = 'English';
   static const String langTurkish = 'Türkçe';
-  static String get languageTitle => _t('Choose your language', 'Dilini seç');
-  static String get languageText =>
-      _t('You can change it later in Settings.', 'Daha sonra Ayarlar\'dan değiştirebilirsin.');
 
   // Home
   static String get recent => _t('Recent', 'Son açılanlar');
@@ -156,39 +153,37 @@ class S {
   // Tour
   static String get tourSkip => _t('Skip', 'Geç');
   static String get tourNext => _t('Next', 'İleri');
-  static String get tourStart => _t('Start', 'Başla');
-  static String get tour1Title => _t('Read PDFs that fit your phone', 'PDF\'leri telefonuna sığdır');
+  static String get tourStart => _t('Start reading', 'Okumaya başla');
+  static String get welcomeTitle => _t('Welcome to Quiet PDF', 'Quiet PDF\'e hoş geldin');
+  static String get welcomeText =>
+      _t('A calm PDF reader made for phones. Choose your language:', 'Telefon için yapılmış sakin bir PDF okuyucu. Dilini seç:');
+  static String get tour1Title => _t('Text that fits your screen', 'Ekranına sığan metin');
   static String get tour1Text => _t(
-    'Reading mode takes the text out of the page and lays it out again for your screen. '
-        'No more zooming and scrolling sideways.',
-    'Okuma modu metni sayfadan alıp ekranına göre yeniden dizer. '
-        'Yakınlaştırmaya ve yana kaydırmaya gerek kalmaz.',
+    'Reading mode takes the words out of the page and lays them out again at the size you like. '
+        'No zooming, no scrolling sideways.',
+    'Okuma modu kelimeleri sayfadan alır ve istediğin boyutta yeniden dizer. '
+        'Yakınlaştırma yok, yana kaydırma yok.',
   );
-  static String get tour2Title => _t('Highlight and take notes', 'Vurgula, not al');
+  static String get tour2Title => _t('Mark what matters', 'Önemli yeri işaretle');
   static String get tour2Text => _t(
-    'Press and hold on text to highlight it or add a note. Export everything as a Markdown file.',
-    'Metne basılı tutarak vurgula ya da not ekle. Hepsini Markdown dosyası olarak dışa aktar.',
+    'Press and hold on text to highlight it in four colors or add a note. Export them all as a Markdown file.',
+    'Metne basılı tut; dört renkle vurgula ya da not ekle. Hepsini Markdown dosyası olarak dışa aktar.',
   );
-  static String get tour3Title => _t('Easy on the eyes', 'Gözünü yormaz');
+  static String get tour3Title => _t('Comfortable day and night', 'Gece gündüz rahat');
   static String get tour3Text => _t(
-    'Night and sepia pages, search, contents and bookmarks. Every PDF opens where you stopped.',
-    'Gece ve sepya sayfa, arama, içindekiler ve yer imleri. Her PDF kaldığın yerden açılır.',
+    'Switch pages to sepia or night colors. Every PDF opens on the page where you stopped.',
+    'Sayfayı sepya ya da gece rengine çevir. Her PDF kaldığın sayfada açılır.',
   );
   static String get privacyTitle => _t('Your files stay with you', 'Dosyaların sende kalır');
-  static String get privacyNoInternet => _t(
-    'No internet permission: the app cannot send anything anywhere.',
-    'İnternet izni yok: uygulama hiçbir yere bir şey gönderemez.',
+  static String get privacyText => _t(
+    'Quiet PDF has no internet permission, so it cannot send your files anywhere. The code is open for anyone to check.',
+    'Quiet PDF\'in internet izni yok; dosyalarını hiçbir yere gönderemez. Kodu herkesin incelemesine açık.',
   );
-  static String get privacyNoTracking =>
-      _t('No account, no ads, no analytics, no trackers.', 'Hesap yok, reklam yok, analitik yok, izleyici yok.');
-  static String get privacyNoPermissions => _t(
-    'No permissions. You pick PDFs with Android\'s own file picker.',
-    'İzin yok. PDF\'leri Android\'in kendi dosya seçicisiyle seçersin.',
-  );
-  static String get privacyNoBackup =>
-      _t('App data is not copied to cloud backups.', 'Uygulama verisi bulut yedeklerine kopyalanmaz.');
-  static String get privacyOpenSource =>
-      _t('Open source: anyone can check the code.', 'Açık kaynak: kodu herkes inceleyebilir.');
+  static String get chipNoInternet => _t('No internet', 'İnternet yok');
+  static String get chipNoAds => _t('No ads', 'Reklam yok');
+  static String get chipNoAccount => _t('No account', 'Hesap yok');
+  static String get chipOpenSource => _t('Open source', 'Açık kaynak');
+  static String get demoNote => _t('Remember this', 'Bunu unutma');
 
   // Settings
   static String get reading => _t('Reading mode', 'Okuma modu');
