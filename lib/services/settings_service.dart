@@ -6,8 +6,8 @@ import '../strings.dart';
 /// How PDF pages and reading mode text are colored.
 enum PageColor { normal, sepia, night }
 
-/// Page view layout: one long scroll, or one page at a time like a book.
-enum PageLayout { scroll, pages }
+/// Which way pages move in page view: down (vertical) or to the right (horizontal).
+enum ScrollDir { down, right }
 
 class SettingsService {
   static const _kLanguage = 'language';
@@ -17,7 +17,9 @@ class SettingsService {
   static const _kTextSize = 'reader_text_size';
   static const _kReaderTipShown = 'reader_tip_shown';
   static const _kKeepScreenOn = 'keep_screen_on';
-  static const _kPageLayout = 'page_layout';
+  static const _kPageLayout = 'page_layout'; // 1.1.0 only, read once for migration
+  static const _kScrollDir = 'scroll_dir';
+  static const _kPaged = 'paged';
 
   static const double minTextSize = 14;
   static const double maxTextSize = 30;
@@ -29,7 +31,8 @@ class SettingsService {
   double _textSize = 18;
   bool _readerTipShown = false;
   bool _keepScreenOn = false;
-  PageLayout _pageLayout = PageLayout.scroll;
+  ScrollDir _scrollDir = ScrollDir.down;
+  bool _paged = false;
 
   bool get onboardingDone => _onboardingDone;
   ThemeMode get themeMode => _theme;
@@ -37,7 +40,10 @@ class SettingsService {
   double get textSize => _textSize;
   bool get readerTipShown => _readerTipShown;
   bool get keepScreenOn => _keepScreenOn;
-  PageLayout get pageLayout => _pageLayout;
+  ScrollDir get scrollDir => _scrollDir;
+
+  /// One page at a time, snapping like a book, instead of free scrolling.
+  bool get paged => _paged;
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -51,8 +57,12 @@ class SettingsService {
     _textSize = (prefs.getDouble(_kTextSize) ?? 18).clamp(minTextSize, maxTextSize);
     _readerTipShown = prefs.getBool(_kReaderTipShown) ?? false;
     _keepScreenOn = prefs.getBool(_kKeepScreenOn) ?? false;
-    final layout = prefs.getString(_kPageLayout);
-    _pageLayout = PageLayout.values.firstWhere((l) => l.name == layout, orElse: () => PageLayout.scroll);
+    final dir = prefs.getString(_kScrollDir);
+    final oldPages = prefs.getString(_kPageLayout) == 'pages';
+    _scrollDir = dir == null
+        ? (oldPages ? ScrollDir.right : ScrollDir.down)
+        : ScrollDir.values.firstWhere((d) => d.name == dir, orElse: () => ScrollDir.down);
+    _paged = prefs.getBool(_kPaged) ?? oldPages;
   }
 
   /// Also switches [S.lang] so new builds use the chosen language.
@@ -91,8 +101,13 @@ class SettingsService {
     await _prefs?.setBool(_kKeepScreenOn, value);
   }
 
-  Future<void> setPageLayout(PageLayout value) async {
-    _pageLayout = value;
-    await _prefs?.setString(_kPageLayout, value.name);
+  Future<void> setScrollDir(ScrollDir value) async {
+    _scrollDir = value;
+    await _prefs?.setString(_kScrollDir, value.name);
+  }
+
+  Future<void> setPaged(bool value) async {
+    _paged = value;
+    await _prefs?.setBool(_kPaged, value);
   }
 }

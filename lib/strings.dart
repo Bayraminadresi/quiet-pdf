@@ -8,7 +8,7 @@ class S {
   static String _t(String en, String tr) => lang == AppLang.tr ? tr : en;
 
   static const String appName = 'Quiet PDF';
-  static const String appVersion = '1.1.0';
+  static const String appVersion = '1.1.1';
   static const String githubUrl = 'https://github.com/Bayraminadresi/quiet-pdf';
   static const String license = 'MIT';
 
@@ -99,6 +99,8 @@ class S {
   static String get print => _t('Print', 'Yazdır');
   static String get printFailed => _t('Printing could not start', 'Yazdırma başlatılamadı');
   static String get pagesMode => _t('Page by page', 'Sayfa sayfa çevir');
+  static String get scrollDown => _t('Scroll down', 'Aşağı kaydır');
+  static String get scrollRight => _t('Scroll right', 'Sağa kaydır');
   static String get searchMinChars => _t('Type at least 2 letters', 'En az 2 harf yaz');
 
   // Highlights
@@ -202,9 +204,11 @@ class S {
 
   // Settings
   static String get reading => _t('Reading', 'Okuma');
-  static String get pageLayout => _t('Page view', 'Sayfa görünümü');
-  static String get layoutScroll => _t('Scroll', 'Kaydır');
-  static String get layoutPages => _t('Page by page', 'Sayfa sayfa');
+  static String get scrollDir => _t('Scroll direction', 'Kaydırma yönü');
+  static String get dirDown => _t('Down', 'Aşağı');
+  static String get dirRight => _t('Right', 'Sağa');
+  static String get pagedTitle => _t('Page by page', 'Sayfa sayfa çevir');
+  static String get pagedSub => _t('One page at a time, like a book', 'Kitap gibi her seferinde bir sayfa');
   static String get keepScreenOn => _t('Keep the screen on while reading', 'Okurken ekranı açık tut');
   static String get keepScreenOnSub =>
       _t('The screen does not turn off while a PDF is open.', 'PDF açıkken ekran kapanmaz.');

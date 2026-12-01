@@ -331,7 +331,8 @@ class _ViewerScreenState extends State<ViewerScreen> {
     return false;
   }
 
-  bool get _paged => widget.settings.pageLayout == PageLayout.pages;
+  bool get _paged => widget.settings.paged;
+  bool get _horizontal => widget.settings.scrollDir == ScrollDir.right;
 
   void _onLinkTap(PdfLink link) {
     final dest = link.dest;
@@ -397,9 +398,19 @@ class _ViewerScreenState extends State<ViewerScreen> {
     if (!ok && mounted) _snack(S.printFailed);
   }
 
+  Future<void> _setDir(ScrollDir dir) async {
+    if (widget.settings.scrollDir == dir) return;
+    final page = _page;
+    await widget.settings.setScrollDir(dir);
+    setState(() {});
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _ready) _goTo(page);
+    });
+  }
+
   Future<void> _togglePaged() async {
     final page = _page;
-    await widget.settings.setPageLayout(_paged ? PageLayout.scroll : PageLayout.pages);
+    await widget.settings.setPaged(!_paged);
     setState(() {});
     // The layout changes; stay on the same page.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -527,9 +538,11 @@ class _ViewerScreenState extends State<ViewerScreen> {
           passwordProvider: _askPassword,
           params: PdfViewerParams(
             backgroundColor: colors.background,
-            layoutStrategy: _paged
-                ? const SequentialPagesLayout(scrollDirection: Axis.horizontal, fitMode: PdfFitMode.fit)
-                : const SequentialPagesLayout(),
+            // Sideways, each page fills the screen; downwards, pages keep the screen width.
+            layoutStrategy: SequentialPagesLayout(
+              scrollDirection: _horizontal ? Axis.horizontal : Axis.vertical,
+              fitMode: _horizontal || _paged ? PdfFitMode.fit : PdfFitMode.none,
+            ),
             paging: _paged ? const PdfPaging() : null,
             pageImageColorFilter: colors.filter,
             onViewerReady: _onReady,
@@ -606,6 +619,10 @@ class _ViewerScreenState extends State<ViewerScreen> {
                 _openThumbnails();
               case 'paged':
                 _togglePaged();
+              case 'down':
+                _setDir(ScrollDir.down);
+              case 'right':
+                _setDir(ScrollDir.right);
               case 'print':
                 _print();
               case 'normal':
@@ -638,6 +655,9 @@ class _ViewerScreenState extends State<ViewerScreen> {
               child: ListTile(leading: const Icon(Icons.print_outlined), title: Text(S.print)),
             ),
             const PopupMenuDivider(),
+            PopupMenuItem(enabled: false, height: 32, child: Text(S.scrollDir)),
+            CheckedPopupMenuItem(value: 'down', checked: !_horizontal, enabled: _ready, child: Text(S.scrollDown)),
+            CheckedPopupMenuItem(value: 'right', checked: _horizontal, enabled: _ready, child: Text(S.scrollRight)),
             CheckedPopupMenuItem(value: 'paged', checked: _paged, enabled: _ready, child: Text(S.pagesMode)),
             const PopupMenuDivider(),
             PopupMenuItem(enabled: false, height: 32, child: Text(S.pageColor)),

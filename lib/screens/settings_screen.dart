@@ -165,26 +165,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           _header(S.reading),
           _block(
-            S.pageLayout,
-            SegmentedButton<PageLayout>(
+            S.scrollDir,
+            SegmentedButton<ScrollDir>(
               segments: [
-                ButtonSegment(
-                  value: PageLayout.scroll,
-                  icon: const Icon(Icons.swap_vert),
-                  label: Text(S.layoutScroll),
-                ),
-                ButtonSegment(
-                  value: PageLayout.pages,
-                  icon: const Icon(Icons.auto_stories_outlined),
-                  label: Text(S.layoutPages),
-                ),
+                ButtonSegment(value: ScrollDir.down, icon: const Icon(Icons.south), label: Text(S.dirDown)),
+                ButtonSegment(value: ScrollDir.right, icon: const Icon(Icons.east), label: Text(S.dirRight)),
               ],
-              selected: {_s.pageLayout},
+              selected: {_s.scrollDir},
               onSelectionChanged: (v) async {
-                await _s.setPageLayout(v.first);
+                await _s.setScrollDir(v.first);
                 setState(() {});
               },
             ),
+          ),
+          SwitchListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+            secondary: const Icon(Icons.auto_stories_outlined),
+            title: Text(S.pagedTitle),
+            subtitle: Text(S.pagedSub),
+            value: _s.paged,
+            onChanged: (v) async {
+              await _s.setPaged(v);
+              setState(() {});
+            },
           ),
           SwitchListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 16),
