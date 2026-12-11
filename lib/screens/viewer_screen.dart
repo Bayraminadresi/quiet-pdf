@@ -56,6 +56,12 @@ class _ViewerScreenState extends State<ViewerScreen> {
   Timer? _saveTimer;
   int _passwordAttempts = 0;
 
+  /// The page number thumb on the right: always on with the bars, in full screen only while the page moves.
+  final ValueNotifier<bool> _thumb = ValueNotifier(true);
+  Timer? _thumbTimer;
+  Offset _lastScroll = Offset.zero;
+  DateTime _chromeChanged = DateTime.fromMillisecondsSinceEpoch(0);
+
   int get _initialPage {
     final d = widget.doc;
     final start = widget.startPage;
@@ -91,6 +97,9 @@ class _ViewerScreenState extends State<ViewerScreen> {
   @override
   void dispose() {
     _saveTimer?.cancel();
+    _thumbTimer?.cancel();
+    _controller.removeListener(_onViewMoved);
+    _thumb.dispose();
     _searchDebounce?.cancel();
     if (widget.settings.keepScreenOn) NativeBridge.setKeepScreenOn(false);
     if (_pageCount > 0) {
@@ -108,6 +117,9 @@ class _ViewerScreenState extends State<ViewerScreen> {
 
   void _onReady(PdfDocument document, PdfViewerController controller) {
     // Scans a text-only index first and loads character positions only for pages that match.
+    _controller
+      ..removeListener(_onViewMoved)
+      ..addListener(_onViewMoved);
     final searcher = PdfTextSearchSession(controller, useCompactText: true, contextLength: 0)
       ..addListener(_onSearchChanged);
     setState(() {
@@ -132,6 +144,31 @@ class _ViewerScreenState extends State<ViewerScreen> {
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(milliseconds: 800), () {
       widget.library.updateProgress(widget.doc.id, page: _page, pageCount: _pageCount);
+    });
+  }
+
+  void _setChrome(bool on) {
+    _thumbTimer?.cancel();
+    _chromeChanged = DateTime.now();
+    setState(() => _chrome = on);
+    _thumb.value = on;
+  }
+
+  void _onViewMoved() {
+    if (!mounted || !_controller.isReady) return;
+    final m = _controller.value;
+    final pos = Offset(m.x, m.y);
+    final moved = (pos - _lastScroll).distance > 0.5;
+    _lastScroll = pos;
+    if (!moved || _chrome) return;
+    // Hiding the bars resizes the view and may shift it; that is not scrolling.
+    if (DateTime.now().difference(_chromeChanged) < const Duration(milliseconds: 400)) return;
+    // Can be called while a frame is being laid out, so change the value afterwards.
+    scheduleMicrotask(() {
+      if (!mounted || _chrome) return;
+      _thumb.value = true;
+      _thumbTimer?.cancel();
+      _thumbTimer = Timer(const Duration(milliseconds: 700), () => _thumb.value = _chrome);
     });
   }
 
@@ -327,7 +364,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
         return true;
       }
     }
-    if (!_searching) setState(() => _chrome = !_chrome);
+    if (!_searching) _setChrome(!_chrome);
     return false;
   }
 
@@ -347,10 +384,8 @@ class _ViewerScreenState extends State<ViewerScreen> {
   // Actions
 
   void _startSearch() {
-    setState(() {
-      _searching = true;
-      _chrome = true;
-    });
+    _setChrome(true);
+    setState(() => _searching = true);
     WidgetsBinding.instance.addPostFrameCallback((_) => _searchFocus.requestFocus());
   }
 
@@ -558,16 +593,27 @@ class _ViewerScreenState extends State<ViewerScreen> {
                 controller: _controller,
                 orientation: ScrollbarOrientation.right,
                 thumbSize: const Size(44, 28),
-                thumbBuilder: (context, thumbSize, pageNumber, controller) => Container(
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.secondaryContainer,
-                    borderRadius: const BorderRadius.horizontal(left: Radius.circular(14)),
-                    boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 3)],
+                thumbBuilder: (context, thumbSize, pageNumber, controller) => ValueListenableBuilder<bool>(
+                  valueListenable: _thumb,
+                  builder: (context, shown, child) => IgnorePointer(
+                    ignoring: !shown,
+                    child: AnimatedOpacity(
+                      opacity: shown ? 1 : 0,
+                      duration: const Duration(milliseconds: 180),
+                      child: child,
+                    ),
                   ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    '${pageNumber ?? ''}',
-                    style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSecondaryContainer),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.secondaryContainer,
+                      borderRadius: const BorderRadius.horizontal(left: Radius.circular(14)),
+                      boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 3)],
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      '${pageNumber ?? ''}',
+                      style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSecondaryContainer),
+                    ),
                   ),
                 ),
               ),

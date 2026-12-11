@@ -1,7 +1,7 @@
 name: quiet_pdf
 description: "Quiet PDF: an offline PDF reader with reading mode and highlights."
 publish_to: 'none'
-version: 1.1.1+5
+version: 1.1.2+6
 
 environment:
   sdk: ^3.14.0
