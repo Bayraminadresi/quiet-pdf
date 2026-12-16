@@ -6,6 +6,7 @@ import '../models/search_text.dart';
 
 import '../services/library.dart';
 import '../services/opener.dart';
+import '../services/pdf_actions.dart';
 import '../services/settings_service.dart';
 import '../strings.dart';
 import 'settings_screen.dart';
@@ -408,8 +409,16 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       trailing: PopupMenuButton<String>(
-        onSelected: (_) => _remove(d),
-        itemBuilder: (_) => [PopupMenuItem(value: 'remove', child: Text(S.removeFromList))],
+        onSelected: (v) => switch (v) {
+          'save' => PdfActions.save(context, d),
+          'share' => PdfActions.share(context, d),
+          _ => _remove(d),
+        },
+        itemBuilder: (_) => [
+          PopupMenuItem(value: 'save', child: Text(S.saveToFiles)),
+          PopupMenuItem(value: 'share', child: Text(S.share)),
+          PopupMenuItem(value: 'remove', child: Text(S.removeFromList)),
+        ],
       ),
       onTap: () => widget.opener.openRecent(d),
     );

@@ -19,6 +19,7 @@ PDFs are made for paper. On a phone the text is tiny, and you keep zooming and s
 - **Search all your PDFs** from the home screen: by file name and inside the files, with the page and a short preview of each match.
 - **Page thumbnails** to jump through long documents, plus contents, bookmarks, go to page, a page slider and a fast scroll handle.
 - **Scroll down or to the right**, chosen from the menu while reading, and an optional **page by page** mode that turns pages like a book with a swipe or a tap on the edge of the screen.
+- **Save or share the PDF**: keep a PDF you opened from the internet or a chat in your own folders, or send it to another app.
 - **Print** with Android's own print screen, or save a copy as PDF from there.
 - **Keep the screen on** while reading (optional).
 - **Night and sepia pages** for reading in the dark.

@@ -53,6 +53,15 @@ void main() {
       expect(md, isNot(contains('## Yer imleri')));
     });
 
+    test('PDF keeps its own name and always ends in .pdf', () {
+      expect(pdfFileName('Ders notu.pdf'), 'Ders notu.pdf');
+      expect(pdfFileName('RAPOR.PDF'), 'RAPOR.pdf');
+      expect(pdfFileName('download'), 'download.pdf');
+      expect(pdfFileName('a/b:c?.pdf'), 'a_b_c_.pdf');
+      expect(pdfFileName('  '), 'document.pdf');
+      expect(pdfFileName('ş' * 300).length, 104);
+    });
+
     test('file name is safe', () {
       expect(exportFileName('a/b:c*?'), 'a_b_c__ - notes.md');
       expect(exportFileName('   '), 'notes - notes.md');

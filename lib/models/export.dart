@@ -36,6 +36,15 @@ String notesToMarkdown(String title, DocNotes notes, {DateTime? now}) {
   return b.toString();
 }
 
+/// The PDF's own name, made safe for saving and sharing, always ending in ".pdf".
+String pdfFileName(String name) {
+  var base = name.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1F]'), '_').trim();
+  if (base.toLowerCase().endsWith('.pdf')) base = base.substring(0, base.length - 4).trim();
+  // Android allows 255 bytes; Turkish letters take two.
+  if (base.length > 100) base = base.substring(0, 100).trim();
+  return '${base.isEmpty ? 'document' : base}.pdf';
+}
+
 /// A safe file name based on the document title.
 String exportFileName(String title) {
   final clean = title.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1F]'), '_').trim();

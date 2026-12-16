@@ -10,6 +10,7 @@ import '../models/search_text.dart';
 import '../services/doc_notes_controller.dart';
 import '../services/library.dart';
 import '../services/native_bridge.dart';
+import '../services/pdf_actions.dart';
 import '../services/settings_service.dart';
 import '../strings.dart';
 import '../widgets/highlight_sheet.dart';
@@ -671,6 +672,10 @@ class _ViewerScreenState extends State<ViewerScreen> {
                 _setDir(ScrollDir.right);
               case 'print':
                 _print();
+              case 'save':
+                PdfActions.save(context, widget.doc);
+              case 'share':
+                PdfActions.share(context, widget.doc);
               case 'normal':
                 _setPageColor(PageColor.normal);
               case 'sepia':
@@ -680,6 +685,15 @@ class _ViewerScreenState extends State<ViewerScreen> {
             }
           },
           itemBuilder: (_) => [
+            PopupMenuItem(
+              value: 'save',
+              child: ListTile(leading: const Icon(Icons.save_alt), title: Text(S.saveToFiles)),
+            ),
+            PopupMenuItem(
+              value: 'share',
+              child: ListTile(leading: const Icon(Icons.share_outlined), title: Text(S.share)),
+            ),
+            const PopupMenuDivider(),
             PopupMenuItem(
               value: 'notes',
               enabled: _ready,

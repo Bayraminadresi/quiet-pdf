@@ -8,7 +8,7 @@ class S {
   static String _t(String en, String tr) => lang == AppLang.tr ? tr : en;
 
   static const String appName = 'Quiet PDF';
-  static const String appVersion = '1.1.2';
+  static const String appVersion = '1.1.3';
   static const String githubUrl = 'https://github.com/Bayraminadresi/quiet-pdf';
   static const String license = 'MIT';
 
@@ -97,6 +97,7 @@ class S {
 
   static String get pages => _t('Pages', 'Sayfalar');
   static String get print => _t('Print', 'Yazdır');
+  static String get saveToFiles => _t('Save to files', 'Dosyalara kaydet');
   static String get printFailed => _t('Printing could not start', 'Yazdırma başlatılamadı');
   static String get pagesMode => _t('Page by page', 'Sayfa sayfa çevir');
   static String get scrollDown => _t('Scroll down', 'Aşağı kaydır');

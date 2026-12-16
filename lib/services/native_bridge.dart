@@ -76,6 +76,10 @@ class NativeBridge {
   static Future<bool?> saveTextFile(String name, String text, {String mime = 'text/markdown'}) =>
       _channel.invokeMethod<bool>('saveTextFile', {'name': name, 'text': text, 'mime': mime});
 
+  /// Asks where to save and copies the PDF at [path] there. Same results as [saveTextFile].
+  static Future<bool?> savePdf(String path, String name) =>
+      _channel.invokeMethod<bool>('savePdf', {'path': path, 'name': name});
+
   static Future<void> shareText(String text, {String subject = ''}) =>
       _channel.invokeMethod<void>('shareText', {'text': text, 'subject': subject});
 

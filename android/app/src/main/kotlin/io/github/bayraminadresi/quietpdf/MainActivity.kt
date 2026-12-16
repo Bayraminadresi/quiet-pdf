@@ -15,6 +15,7 @@ import android.print.PrintAttributes
 import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
 import android.print.PrintManager
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.view.WindowManager
 import java.io.FileOutputStream
@@ -35,6 +36,7 @@ import java.util.concurrent.Executors
  * - Both copy the PDF into the app's folder and name it by its SHA-256,
  *   so the same file opened from two places is recognised.
  * - saveTextFile / shareText: export highlights and notes.
+ * - savePdf: save the opened PDF to a folder the user picks.
  */
 class MainActivity : FlutterActivity() {
     private val channelName = "quiet_pdf/native"
@@ -49,6 +51,7 @@ class MainActivity : FlutterActivity() {
     private var pickResult: MethodChannel.Result? = null
     private var saveResult: MethodChannel.Result? = null
     private var saveText: String? = null
+    private var saveFile: File? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -131,6 +134,28 @@ class MainActivity : FlutterActivity() {
                     result.success(false)
                 }
             }
+            "savePdf" -> {
+                val file = File(call.argument<String>("path") ?: "")
+                if (saveResult != null || !file.isFile) {
+                    result.success(false)
+                    return
+                }
+                val i = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/pdf"
+                    putExtra(Intent.EXTRA_TITLE, call.argument<String>("name") ?: "document.pdf")
+                }
+                try {
+                    saveResult = result
+                    saveFile = file
+                    @Suppress("DEPRECATION")
+                    startActivityForResult(i, reqSave)
+                } catch (e: ActivityNotFoundException) {
+                    saveResult = null
+                    saveFile = null
+                    result.success(false)
+                }
+            }
             "shareText" -> {
                 val text = call.argument<String>("text") ?: ""
                 val subject = call.argument<String>("subject") ?: ""
@@ -195,8 +220,10 @@ class MainActivity : FlutterActivity() {
             reqSave -> {
                 val result = saveResult ?: return
                 val text = saveText ?: ""
+                val file = saveFile
                 saveResult = null
                 saveText = null
+                saveFile = null
                 val uri = data?.data
                 if (resultCode != Activity.RESULT_OK || uri == null) {
                     result.success(null) // cancelled
@@ -204,9 +231,19 @@ class MainActivity : FlutterActivity() {
                 }
                 io.execute {
                     val ok = try {
-                        contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } != null
+                        contentResolver.openOutputStream(uri, "wt")?.use { out ->
+                            if (file != null) file.inputStream().use { it.copyTo(out) }
+                            else out.write(text.toByteArray(Charsets.UTF_8))
+                        } != null
                     } catch (_: Exception) {
                         false
+                    }
+                    if (!ok) {
+                        // Do not leave an empty or half written file behind.
+                        try {
+                            DocumentsContract.deleteDocument(contentResolver, uri)
+                        } catch (_: Exception) {
+                        }
                     }
                     main.post { result.success(ok) }
                 }
