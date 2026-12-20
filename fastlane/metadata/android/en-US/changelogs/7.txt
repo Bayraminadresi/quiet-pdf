@@ -1,0 +1,2 @@
+* Save to files: keep a PDF you opened from the internet or another app in any folder you choose.
+* Share: send the opened PDF to another app under its own name.
