@@ -87,28 +87,56 @@ class Library {
   Directory get _notesDir => Directory(p.join(_root.path, 'notes'));
   File get _listFile => File(p.join(_root.path, 'library.json'));
 
+  Future<void> _writes = Future.value();
+
+  /// Runs file changes one after another: two saves at once would share the same .tmp file.
+  Future<void> _queued(Future<void> Function() change) {
+    final done = _writes.then((_) => change());
+    _writes = done.catchError((Object _) {}); // a failed save must not stop the next ones
+    return done;
+  }
+
   Future<void> load({Directory? root}) async {
     _root = root ?? await getApplicationSupportDirectory();
     await docsDir.create(recursive: true);
     await _notesDir.create(recursive: true);
     textIndex = TextIndex(Directory(p.join(_root.path, 'text')));
     _docs.clear();
+    var broken = false;
     try {
       if (await _listFile.exists()) {
         final j = jsonDecode(await _listFile.readAsString());
-        if (j is List) {
-          for (final e in j) {
-            final d = RecentDoc.fromJson(e);
-            if (d != null) _docs.add(d);
-          }
+        for (final e in j as List) {
+          final d = RecentDoc.fromJson(e);
+          if (d != null) _docs.add(d);
         }
       }
     } catch (_) {
-      // A broken list file is replaced on the next save.
+      broken = true;
     }
+    if (broken) await _rebuildFromCopies();
     _docs.sort((a, b) => b.lastOpened.compareTo(a.lastOpened));
     await _deleteOrphanCopies();
     await textIndex.keepOnly({for (final d in _docs) d.id});
+  }
+
+  /// The list file cannot be read: list the PDF copies again instead of losing them. File names
+  /// and reading positions are gone, but notes are found again by the id in the copy's name.
+  Future<void> _rebuildFromCopies() async {
+    _docs.clear();
+    await for (final e in docsDir.list()) {
+      if (e is! File || p.extension(e.path) != '.pdf') continue;
+      final id = p.basenameWithoutExtension(e.path);
+      final stat = await e.stat();
+      _docs.add(RecentDoc(
+        id: id,
+        name: 'PDF ${id.length > 8 ? id.substring(0, 8) : id}.pdf',
+        path: e.path,
+        size: stat.size,
+        lastOpened: stat.modified,
+      ));
+    }
+    await _save();
   }
 
   RecentDoc? byId(String id) {
@@ -160,10 +188,12 @@ class Library {
     _docs.clear();
     _notesCache.clear();
     await textIndex.clear();
-    for (final dir in [docsDir, _notesDir]) {
-      if (await dir.exists()) await dir.delete(recursive: true);
-      await dir.create(recursive: true);
-    }
+    await _queued(() async {
+      for (final dir in [docsDir, _notesDir]) {
+        if (await dir.exists()) await dir.delete(recursive: true);
+        await dir.create(recursive: true);
+      }
+    });
     await _save();
   }
 
@@ -196,16 +226,18 @@ class Library {
   /// Cached notes without reading the disk, for list subtitles.
   DocNotes? cachedNotes(String id) => _notesCache[id];
 
-  Future<void> saveNotes(String id, DocNotes notes) async {
+  Future<void> saveNotes(String id, DocNotes notes) {
     _notesCache[id] = notes;
-    final f = _notesFile(id);
-    if (notes.isEmpty) {
-      if (await f.exists()) await f.delete();
-      return;
-    }
-    final tmp = File('${f.path}.tmp');
-    await tmp.writeAsString(notes.encode(), flush: true);
-    await tmp.rename(f.path);
+    return _queued(() async {
+      final f = _notesFile(id);
+      if (notes.isEmpty) {
+        if (await f.exists()) await f.delete();
+        return;
+      }
+      final tmp = File('${f.path}.tmp');
+      await tmp.writeAsString(notes.encode(), flush: true);
+      await tmp.rename(f.path);
+    });
   }
 
   /// Loads notes of every listed document, so the home screen can show counts.
@@ -217,10 +249,12 @@ class Library {
 
   File _notesFile(String id) => File(p.join(_notesDir.path, '$id.json'));
 
-  Future<void> _deleteNotes(String id) async {
+  Future<void> _deleteNotes(String id) {
     _notesCache.remove(id);
-    final f = _notesFile(id);
-    if (await f.exists()) await f.delete();
+    return _queued(() async {
+      final f = _notesFile(id);
+      if (await f.exists()) await f.delete();
+    });
   }
 
   Future<void> _deleteCopy(RecentDoc doc) async {
@@ -241,9 +275,9 @@ class Library {
     }
   }
 
-  Future<void> _save() async {
+  Future<void> _save() => _queued(() async {
     final tmp = File('${_listFile.path}.tmp');
     await tmp.writeAsString(jsonEncode([for (final d in _docs) d.toJson()]), flush: true);
     await tmp.rename(_listFile.path);
-  }
+  });
 }

@@ -1,0 +1,2 @@
+* Fixed: two saves at the same moment could get in each other's way.
+* If the list of PDFs is ever damaged, the app now rebuilds it from its copies instead of deleting them. Highlights and notes are kept.
