@@ -4,7 +4,7 @@
 
 <p align="center"><b>A PDF reader for your phone that reflows text to fit the screen. Fully offline.</b></p>
 
-<p align="center"><a href="https://github.com/Bayraminadresi/quiet-pdf/releases/latest/download/Quiet-PDF-arm64-v8a.apk"><b>⬇ Download Quiet-PDF-arm64-v8a.apk</b></a><br>Android 8+ · 25 MB</p>
+<p align="center"><a href="https://github.com/Bayraminadresi/quiet-pdf/releases/latest/download/Quiet-PDF-arm64-v8a.apk"><b>⬇ Download Quiet-PDF-arm64-v8a.apk</b></a><br>Android 8+ · 27 MB</p>
 
 ---
 
@@ -37,4 +37,4 @@ PDFs are made for paper. On a phone the text is tiny, and you keep zooming and s
 
 > Reading mode works on PDFs that contain real text. Scanned pages are images, so they can only be read in page view.
 
-License: MIT
+License: MIT. The bundled Liberation fonts are under the [SIL Open Font License](assets/fonts/LICENSE.txt).

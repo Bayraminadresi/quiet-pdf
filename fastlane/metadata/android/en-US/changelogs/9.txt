@@ -1,0 +1,1 @@
+* Fixed: in PDFs that do not carry their own fonts, such as many official documents, the letters ğ, Ğ, ş, Ş and İ were left blank.

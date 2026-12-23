@@ -1,4 +1,8 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import 'screens/home_screen.dart';
@@ -6,6 +10,7 @@ import 'screens/onboarding_screen.dart';
 import 'services/library.dart';
 import 'services/native_bridge.dart';
 import 'services/opener.dart';
+import 'services/pdf_fonts.dart';
 import 'services/settings_service.dart';
 import 'strings.dart';
 
@@ -14,6 +19,8 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await pdfrxFlutterInitialize();
+  final support = await getApplicationSupportDirectory();
+  await PdfFonts.register(Directory(p.join(support.path, 'fonts-2.1.5')));
   final settings = SettingsService();
   await settings.load();
   final library = Library();
