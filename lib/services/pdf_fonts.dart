@@ -47,31 +47,53 @@ class PdfFonts {
   };
 
   /// Copies the fonts into [dir] when needed and hands them to PDFium. Call before opening a PDF.
-  /// If it fails, PDFs still open, with PDFium's own fonts.
+  /// A font that cannot be stored (for example when the device is full) is used from memory.
+  /// If that fails too, PDFs still open, with PDFium's own fonts.
   static Future<void> register(Directory dir) async {
+    final pdfium = PdfrxEntryFunctions.instance;
     try {
-      await dir.create(recursive: true);
-      final files = <String, String>{};
-      for (final name in faces.values.toSet()) {
-        files[name] = (await _copy(name, dir)).path;
-      }
-      final pdfium = PdfrxEntryFunctions.instance;
       await pdfium.init();
-      for (final e in faces.entries) {
-        await pdfium.addFontFile(face: e.key, filePath: files[e.value]!);
-      }
     } catch (e) {
       debugPrint('PdfFonts: $e');
+      return;
     }
+    for (final name in faces.values.toSet()) {
+      final names = [
+        for (final e in faces.entries)
+          if (e.value == name) e.key,
+      ];
+      try {
+        final file = await _copy(name, dir);
+        for (final face in names) {
+          await pdfium.addFontFile(face: face, filePath: file.path);
+        }
+      } catch (e) {
+        debugPrint('PdfFonts: $name from memory: $e');
+        try {
+          final data = await _load(name);
+          for (final face in names) {
+            await pdfium.addFontData(face: face, data: data);
+          }
+        } catch (e) {
+          debugPrint('PdfFonts: $name: $e');
+        }
+      }
+    }
+  }
+
+  static Future<Uint8List> _load(String name) async {
+    final data = await rootBundle.load('assets/fonts/$name.ttf');
+    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
   }
 
   static Future<File> _copy(String name, Directory dir) async {
     final file = File(p.join(dir.path, '$name.ttf'));
     // Written under another name first, so a file that exists is always complete.
     if (await file.exists()) return file;
-    final data = await rootBundle.load('assets/fonts/$name.ttf');
+    final data = await _load(name);
+    await dir.create(recursive: true);
     final tmp = File('${file.path}.tmp');
-    await tmp.writeAsBytes(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes), flush: true);
+    await tmp.writeAsBytes(data, flush: true);
     return tmp.rename(file.path);
   }
 }
