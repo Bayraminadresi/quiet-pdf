@@ -23,6 +23,7 @@ PDFs are made for paper. On a phone the text is tiny, and you keep zooming and s
 - **Save or share the PDF**: keep a PDF you opened from the internet or a chat in your own folders, or send it to another app. Choose a copy with your drawings and highlights in it, or the original. The original file is never changed.
 - **Print** with Android's own print screen, or save a copy as PDF from there.
 - **Keep the screen on** while reading (optional).
+- **Double tap to zoom** in on the place you touch, and double tap again to go back.
 - **Night and sepia pages** for reading in the dark.
 - **Continue where you stopped**: every PDF opens on the page you last read.
 - Open PDFs from the app, or from any other app with *Open with* or *Share → Quiet PDF*. Password protected PDFs are supported.

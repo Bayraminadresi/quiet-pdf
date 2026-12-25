@@ -8,6 +8,7 @@ What you can do:
 * Page thumbnails, contents, bookmarks, go to page and a fast scroll handle.
 * Scroll down or to the right, or turn pages one by one like a book.
 * Save a PDF you opened from a chat into your own folders, share it, or print it, with or without your drawings and highlights.
+* Double tap to zoom in on the place you touch, and again to go back.
 * Every PDF opens on the page you last read. Password-protected PDFs are supported.
 * English and Turkish; light, dark or system theme.
 

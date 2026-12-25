@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
@@ -284,6 +285,37 @@ class _ViewerScreenState extends State<ViewerScreen> {
     canvas.restore();
   }
 
+  static const double _doubleTapZoom = 2.2;
+
+  /// Double tap: makes the place under the finger bigger, or shows the page at its normal size again.
+  void _zoomAt(Offset at, Offset place) {
+    if (!_ready) return;
+    final pages = _controller.layout.pageLayouts;
+    final under = pages.indexWhere((r) => r.contains(place));
+    final page = under < 0 ? _page : under + 1;
+    final normal = _controller.calcMatrixForPage(pageNumber: page, anchor: _pageAnchor).entry(0, 0);
+    final zoomedIn = _controller.currentZoom > normal * 1.1;
+    if (_fit && zoomedIn) return _goTo(page);
+    final zoom = zoomedIn ? normal : math.min(normal * _doubleTapZoom, _controller.maxScale);
+    if (!_fit) {
+      final m = Matrix4.diagonal3Values(zoom, zoom, zoom)
+        ..setEntry(0, 3, at.dx - place.dx * zoom)
+        ..setEntry(1, 3, at.dy - place.dy * zoom);
+      _controller.goTo(m);
+      return;
+    }
+    // Keep to this page: no strip of the next page and no empty space where the page can fill the screen.
+    final view = _controller.viewSize / zoom;
+    final r = pages[page - 1];
+    double middle(double wanted, double start, double end, double size) =>
+        end - start <= size ? (start + end) / 2 : wanted.clamp(start + size / 2, end - size / 2);
+    final center = place + (view.center(Offset.zero) - at / zoom);
+    _controller.setZoom(
+      Offset(middle(center.dx, r.left, r.right, view.width), middle(center.dy, r.top, r.bottom, view.height)),
+      zoom,
+    );
+  }
+
   /// Highlight under a tap, if any.
   Highlight? _highlightAt(Offset docPos) {
     final notes = _notes;
@@ -374,6 +406,10 @@ class _ViewerScreenState extends State<ViewerScreen> {
 
   bool _onTap(BuildContext context, PdfViewerController controller, PdfViewerGeneralTapHandlerDetails d) {
     if (_drawing) return true;
+    if (d.type == PdfViewerGeneralTapType.doubleTap) {
+      _zoomAt(d.localPosition, d.documentPosition);
+      return true;
+    }
     if (d.type != PdfViewerGeneralTapType.tap) return false;
     if (d.tapOn == PdfViewerPart.selectedText) return false;
     final h = _highlightAt(d.documentPosition);
@@ -404,6 +440,9 @@ class _ViewerScreenState extends State<ViewerScreen> {
 
   /// Each page fits the screen, instead of one long strip of pages as wide as the screen.
   bool get _fit => _horizontal || _paged;
+
+  /// The whole page where pages fit the screen, also when zoomed in; otherwise its top, as wide as the screen.
+  PdfPageAnchor get _pageAnchor => _fit ? PdfPageAnchor.all : PdfPageAnchor.top;
 
   /// The bars lie over the pages, so showing them does not resize and move the pages. Only drawing and
   /// searching with pages that fit the screen need the free space between the bars.
@@ -584,7 +623,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
     final n = page.clamp(1, _pageCount);
     final time = animate ? const Duration(milliseconds: 200) : Duration.zero;
     if (_fit) {
-      _controller.goToPage(pageNumber: n, anchor: PdfPageAnchor.top, duration: time);
+      _controller.goToPage(pageNumber: n, anchor: _pageAnchor, duration: time);
       return;
     }
     final m = _controller.calcMatrixForPage(pageNumber: n, anchor: PdfPageAnchor.top);
@@ -615,7 +654,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
     if (_fit) {
       // Go to the page itself first: moving only as far as the match would stop between two pages.
       if (c.pageNumber != match.pageNumber) {
-        await c.goToPage(pageNumber: match.pageNumber, anchor: PdfPageAnchor.top);
+        await c.goToPage(pageNumber: match.pageNumber, anchor: _pageAnchor);
       }
       return c.ensureVisible(rect);
     }

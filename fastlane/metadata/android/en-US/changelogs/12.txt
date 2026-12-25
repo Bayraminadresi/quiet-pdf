@@ -1,0 +1,1 @@
+* New: double tap to zoom in on the place you touch, and double tap again to go back.
