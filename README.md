@@ -14,12 +14,13 @@ PDFs are made for paper. On a phone the text is tiny, and you keep zooming and s
 
 - **Reading mode**: the text of the PDF, reflowed for the screen. Change the text size, choose normal, sepia or night colors, and switch back to the page you were on with one tap.
 - **Highlights and notes**: press and hold on text, then choose *Highlight* or *Add note*. Four colors. Highlights show on the page and in reading mode.
+- **Draw and write on the page** with a pen or a see-through highlighter, in six colors and three widths, with an eraser, undo and redo. One finger draws, two fingers move and zoom. With a stylus, your resting hand does not draw.
 - **Export** your highlights, notes and bookmarks as a Markdown file, or share them as text.
 - **Search** the whole document, with every match marked on the page. It ignores case and the Turkish i/ı difference, and finds phrases that are split across lines.
 - **Search all your PDFs** from the home screen: by file name and inside the files, with the page and a short preview of each match.
 - **Page thumbnails** to jump through long documents, plus contents, bookmarks, go to page, a page slider and a fast scroll handle.
-- **Scroll down or to the right**, chosen from the menu while reading, and an optional **page by page** mode that turns pages like a book with a swipe or a tap on the edge of the screen.
-- **Save or share the PDF**: keep a PDF you opened from the internet or a chat in your own folders, or send it to another app.
+- **Scroll down or to the right**, chosen from the menu while reading, and an optional **page by page** mode that turns pages like a book with a swipe or, if you switch it on in Settings, a tap on the edge of the screen.
+- **Save or share the PDF**: keep a PDF you opened from the internet or a chat in your own folders, or send it to another app. Choose a copy with your drawings and highlights in it, or the original. The original file is never changed.
 - **Print** with Android's own print screen, or save a copy as PDF from there.
 - **Keep the screen on** while reading (optional).
 - **Night and sepia pages** for reading in the dark.

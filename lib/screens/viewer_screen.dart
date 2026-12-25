@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../models/drawing.dart';
 import '../models/notes.dart';
 import '../models/search_text.dart';
 import '../services/doc_notes_controller.dart';
@@ -13,10 +14,12 @@ import '../services/native_bridge.dart';
 import '../services/pdf_actions.dart';
 import '../services/settings_service.dart';
 import '../strings.dart';
+import '../widgets/drawing_layer.dart';
 import '../widgets/highlight_sheet.dart';
 import '../widgets/menu_labels.dart';
 import '../widgets/notes_sheet.dart';
 import '../widgets/page_colors.dart';
+import '../widgets/page_thumb.dart';
 import 'reader_screen.dart';
 import 'thumbnails_screen.dart';
 
@@ -53,6 +56,14 @@ class _ViewerScreenState extends State<ViewerScreen> {
   bool _ready = false;
   bool _chrome = true;
   bool _searching = false;
+  bool _drawing = false;
+
+  /// Null means the eraser.
+  DrawTool? _tool = DrawTool.pen;
+  String? _password;
+
+  /// Height of the bars that lie over the pages. The pages keep their place when the bars come and go.
+  EdgeInsets _bars = EdgeInsets.zero;
   double? _sliderValue;
   Timer? _saveTimer;
   int _passwordAttempts = 0;
@@ -61,7 +72,6 @@ class _ViewerScreenState extends State<ViewerScreen> {
   final ValueNotifier<bool> _thumb = ValueNotifier(true);
   Timer? _thumbTimer;
   Offset _lastScroll = Offset.zero;
-  DateTime _chromeChanged = DateTime.fromMillisecondsSinceEpoch(0);
 
   int get _initialPage {
     final d = widget.doc;
@@ -121,7 +131,12 @@ class _ViewerScreenState extends State<ViewerScreen> {
     _controller
       ..removeListener(_onViewMoved)
       ..addListener(_onViewMoved);
-    final searcher = PdfTextSearchSession(controller, useCompactText: true, contextLength: 0)
+    final searcher = PdfTextSearchSession(
+      controller,
+      useCompactText: true,
+      contextLength: 0,
+      onNavigateToMatch: _showMatch,
+    )
       ..addListener(_onSearchChanged);
     setState(() {
       _ready = true;
@@ -130,6 +145,8 @@ class _ViewerScreenState extends State<ViewerScreen> {
       _outline = document.loadOutline().catchError((_) => <PdfOutlineNode>[]);
       if (_page > _pageCount) _page = 1;
     });
+    // The viewer starts with the page under the top bar, or beside it when page sizes were still unknown.
+    _goTo(_page, animate: false);
     widget.library.updateProgress(widget.doc.id, page: _page, pageCount: _pageCount);
     // Prepare the text for searching from the home screen, once per file.
     if (!widget.library.textIndex.has(widget.doc.id)) {
@@ -150,7 +167,6 @@ class _ViewerScreenState extends State<ViewerScreen> {
 
   void _setChrome(bool on) {
     _thumbTimer?.cancel();
-    _chromeChanged = DateTime.now();
     setState(() => _chrome = on);
     _thumb.value = on;
   }
@@ -162,8 +178,6 @@ class _ViewerScreenState extends State<ViewerScreen> {
     final moved = (pos - _lastScroll).distance > 0.5;
     _lastScroll = pos;
     if (!moved || _chrome) return;
-    // Hiding the bars resizes the view and may shift it; that is not scrolling.
-    if (DateTime.now().difference(_chromeChanged) < const Duration(milliseconds: 400)) return;
     // Can be called while a frame is being laid out, so change the value afterwards.
     scheduleMicrotask(() {
       if (!mounted || _chrome) return;
@@ -207,6 +221,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
       ),
     );
     ctl.dispose();
+    _password = result;
     if (result == null && mounted) Navigator.of(context).maybePop();
     return result;
   }
@@ -253,6 +268,20 @@ class _ViewerScreenState extends State<ViewerScreen> {
         canvas.drawRect(r.inflate(0.5), paint);
       }
     }
+  }
+
+  void _paintDrawings(ui.Canvas canvas, Rect pageRect, PdfPage page) {
+    final strokes = _notes?.notes.strokesOn(page.pageNumber);
+    if (strokes == null || strokes.isEmpty) return;
+    canvas
+      ..save()
+      ..clipRect(pageRect)
+      ..translate(pageRect.left, pageRect.top)
+      ..scale(pageRect.width / page.width, pageRect.height / page.height);
+    for (final s in strokes) {
+      paintStroke(canvas, s, night: widget.settings.pageColor == PageColor.night);
+    }
+    canvas.restore();
   }
 
   /// Highlight under a tap, if any.
@@ -344,6 +373,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
   }
 
   bool _onTap(BuildContext context, PdfViewerController controller, PdfViewerGeneralTapHandlerDetails d) {
+    if (_drawing) return true;
     if (d.type != PdfViewerGeneralTapType.tap) return false;
     if (d.tapOn == PdfViewerPart.selectedText) return false;
     final h = _highlightAt(d.documentPosition);
@@ -352,8 +382,8 @@ class _ViewerScreenState extends State<ViewerScreen> {
       return true;
     }
     if (controller.textSelectionDelegate.hasSelectedText) return false;
-    // Page by page: a tap near the left or right edge turns the page, like in a book.
-    if (_paged && _ready) {
+    // Only when asked for in Settings: a tap near the left or right edge turns the page.
+    if (_paged && _ready && widget.settings.edgeTap) {
       final w = controller.viewSize.width;
       final x = d.localPosition.dx;
       if (x < w * 0.22) {
@@ -372,14 +402,79 @@ class _ViewerScreenState extends State<ViewerScreen> {
   bool get _paged => widget.settings.paged;
   bool get _horizontal => widget.settings.scrollDir == ScrollDir.right;
 
+  /// Each page fits the screen, instead of one long strip of pages as wide as the screen.
+  bool get _fit => _horizontal || _paged;
+
+  /// The bars lie over the pages, so showing them does not resize and move the pages. Only drawing and
+  /// searching with pages that fit the screen need the free space between the bars.
+  bool get _barsOver => !(_fit && (_drawing || _searching));
+
+  /// Keeps the strip of pages on the screen, with room for the bars before the first and after the last page.
+  /// The room is always there, whether the bars are shown or not.
+  Matrix4 _keepInside(Matrix4 m, Size view, PdfPageLayout layout, PdfViewerController? controller) {
+    final zoom = m.entry(0, 0);
+    final width = layout.documentSize.width * zoom;
+    final height = layout.documentSize.height * zoom;
+    final free = view.height - _bars.vertical;
+    final x = width <= view.width ? (view.width - width) / 2 : m.entry(0, 3).clamp(view.width - width, 0.0);
+    final y = height <= free
+        ? _bars.top + (free - height) / 2
+        : m.entry(1, 3).clamp(view.height - _bars.bottom - height, _bars.top);
+    return m.clone()
+      ..setEntry(0, 3, x)
+      ..setEntry(1, 3, y);
+  }
+
   void _onLinkTap(PdfLink link) {
     final dest = link.dest;
     if (dest != null) {
-      _controller.goToDest(dest);
+      final before = _controller.value.clone();
+      _goToDest(dest);
+      // Easy to touch by accident, so there is a way back.
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(S.jumpedToPage),
+            action: SnackBarAction(label: S.goBack, onPressed: () => _ready ? _controller.goTo(before) : null),
+          ),
+        );
       return;
     }
     final url = link.url;
     if (url != null) NativeBridge.openUrl(url.toString());
+  }
+
+  // Drawing
+
+  void _startDrawing() {
+    if (!_ready || _notes == null) return;
+    _controller.textSelectionDelegate.clearTextSelection();
+    _setChrome(true);
+    setState(() => _drawing = true);
+    if (!widget.settings.drawTipShown) {
+      widget.settings.setDrawTipShown();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(S.drawTip), duration: const Duration(seconds: 6)));
+    }
+  }
+
+  void _stopDrawing() => setState(() => _drawing = false);
+
+  Future<void> _clearPage() async {
+    final notes = _notes;
+    if (notes == null || notes.notes.strokesOn(_page).isEmpty) return;
+    await notes.clearDrawings(_page);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(S.pageCleared),
+          action: SnackBarAction(label: S.undo, onPressed: notes.undoDrawing),
+        ),
+      );
   }
 
   // Actions
@@ -422,16 +517,12 @@ class _ViewerScreenState extends State<ViewerScreen> {
           document: _controller.document,
           currentPage: _page,
           bookmarks: _notes?.notes.bookmarks ?? const {},
+          drawnPages: _notes?.notes.drawnPages ?? const {},
           pageColor: widget.settings.pageColor,
         ),
       ),
     );
     if (page != null && mounted) _goTo(page);
-  }
-
-  Future<void> _print() async {
-    final ok = await NativeBridge.printPdf(widget.doc.path, widget.doc.title);
-    if (!ok && mounted) _snack(S.printFailed);
   }
 
   Future<void> _setDir(ScrollDir dir) async {
@@ -487,9 +578,60 @@ class _ViewerScreenState extends State<ViewerScreen> {
     if (page != null) _goTo(page);
   }
 
-  void _goTo(int page) {
+  /// Shows a page: whole when pages fit the screen, otherwise with its top just below the top bar.
+  void _goTo(int page, {bool animate = true}) {
     if (!_ready) return;
-    _controller.goToPage(pageNumber: page.clamp(1, _pageCount), anchor: PdfPageAnchor.top);
+    final n = page.clamp(1, _pageCount);
+    final time = animate ? const Duration(milliseconds: 200) : Duration.zero;
+    if (_fit) {
+      _controller.goToPage(pageNumber: n, anchor: PdfPageAnchor.top, duration: time);
+      return;
+    }
+    final m = _controller.calcMatrixForPage(pageNumber: n, anchor: PdfPageAnchor.top);
+    final top = _controller.layout.pageLayouts[n - 1].top * m.entry(0, 0);
+    _controller.goTo(m.clone()..setEntry(1, 3, _bars.top + 8 - top), duration: time);
+  }
+
+  /// Follows a link or a contents entry without changing the zoom.
+  void _goToDest(PdfDest dest) {
+    if (!_ready || dest.pageNumber < 1 || dest.pageNumber > _pageCount) return;
+    final params = dest.params;
+    final height = switch (dest.command) {
+      PdfDestCommand.xyz when params != null && params.length >= 2 => params[1],
+      PdfDestCommand.fitH || PdfDestCommand.fitBH when params != null && params.isNotEmpty => params[0],
+      _ => null,
+    };
+    if (_fit || height == null) return _goTo(dest.pageNumber);
+    final page = _controller.pages[dest.pageNumber - 1];
+    final rect = _controller.layout.pageLayouts[dest.pageNumber - 1];
+    final y = rect.top + (page.height - height.clamp(0.0, page.height)) / page.height * rect.height;
+    final m = _controller.value.clone();
+    _controller.goTo(m..setEntry(1, 3, _bars.top + 8 - y * m.entry(0, 0)));
+  }
+
+  /// Brings a search match to a place that neither the search bar nor the keyboard covers.
+  Future<void> _showMatch(PdfViewerController c, PdfTextSearchResult match) async {
+    final rect = c.calcRectForRectInsidePage(pageNumber: match.pageNumber, rect: match.bounds);
+    if (_fit) {
+      // Go to the page itself first: moving only as far as the match would stop between two pages.
+      if (c.pageNumber != match.pageNumber) {
+        await c.goToPage(pageNumber: match.pageNumber, anchor: PdfPageAnchor.top);
+      }
+      return c.ensureVisible(rect);
+    }
+    final m = c.value.clone();
+    final zoom = m.entry(0, 0);
+    final view = c.viewSize;
+    final bottom = view.height - (mounted ? MediaQuery.viewInsetsOf(context).bottom : 0) - 24;
+    final top = rect.top * zoom + m.entry(1, 3);
+    if (top < _bars.top + 16 || top + rect.height * zoom > bottom) {
+      m.setEntry(1, 3, _bars.top + (bottom - _bars.top) * 0.3 - rect.top * zoom);
+    }
+    final left = rect.left * zoom + m.entry(0, 3);
+    if (left < 0 || left + rect.width * zoom > view.width) {
+      m.setEntry(0, 3, view.width / 2 - rect.center.dx * zoom);
+    }
+    await c.goTo(m);
   }
 
   Future<void> _openNotes({int tab = 0}) async {
@@ -500,7 +642,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
     if (!mounted || action == null) return;
     switch (action) {
       case GoToDest(:final dest):
-        _controller.goToDest(dest);
+        _goToDest(dest);
       case GoToPage(:final page):
         _goTo(page);
       case EditHighlight(:final highlight):
@@ -558,15 +700,41 @@ class _ViewerScreenState extends State<ViewerScreen> {
   Widget build(BuildContext context) {
     final colors = _colors;
     final searcher = _searcher;
+    final notes = _notes;
+    final safe = MediaQuery.viewPaddingOf(context);
+    _bars = EdgeInsets.only(
+      top: safe.top + kToolbarHeight,
+      bottom: safe.bottom + (_drawing ? DrawingBar.height : _pageBarHeight),
+    );
+    final tool = _tool;
     return PopScope(
-      canPop: !_searching,
+      canPop: !_searching && !_drawing,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _searching) _stopSearch();
+        if (didPop) return;
+        if (_searching) _stopSearch();
+        if (_drawing) _stopDrawing();
       },
       child: Scaffold(
         backgroundColor: colors.background,
-        appBar: _chrome ? (_searching ? _searchBar(searcher) : _appBar()) : null,
-        bottomNavigationBar: _chrome && !_searching && _pageCount > 0 ? _pageBar() : null,
+        extendBody: _barsOver,
+        extendBodyBehindAppBar: _barsOver,
+        // The keyboard of a note or of the page number must not move the pages either.
+        resizeToAvoidBottomInset: !_barsOver,
+        appBar: _drawing
+            ? _drawingAppBar()
+            : _chrome
+            ? (_searching ? _searchBar(searcher) : _appBar())
+            : null,
+        bottomNavigationBar: _drawing
+            ? DrawingBar(
+                tool: _tool,
+                settings: widget.settings,
+                onTool: (t) => setState(() => _tool = t),
+                onChanged: () => setState(() {}),
+              )
+            : _chrome && !_searching && _pageCount > 0
+            ? _pageBar()
+            : null,
         body: PdfViewer.file(
           widget.doc.path,
           controller: _controller,
@@ -577,24 +745,48 @@ class _ViewerScreenState extends State<ViewerScreen> {
             // Sideways, each page fills the screen; downwards, pages keep the screen width.
             layoutStrategy: SequentialPagesLayout(
               scrollDirection: _horizontal ? Axis.horizontal : Axis.vertical,
-              fitMode: _horizontal || _paged ? PdfFitMode.fit : PdfFitMode.none,
+              fitMode: _fit ? PdfFitMode.fit : PdfFitMode.none,
             ),
+            normalizeMatrix: _fit ? null : _keepInside,
+            // While drawing, one finger draws and two fingers move the page.
+            panEnabled: !_drawing,
+            textSelectionParams: PdfTextSelectionParams(enabled: !_drawing),
             paging: _paged ? const PdfPaging() : null,
             pageImageColorFilter: colors.filter,
             onViewerReady: _onReady,
             onPageChanged: _onPageChanged,
-            pagePaintCallbacks: [_paintHighlights, ?searcher?.pageTextMatchPaintCallback],
+            pagePaintCallbacks: [_paintHighlights, _paintDrawings, ?searcher?.pageTextMatchPaintCallback],
             customizeContextMenuItems: _customizeMenu,
             onGeneralTap: _onTap,
-            linkHandlerParams: PdfLinkHandlerParams(onLinkTap: _onLinkTap),
+            linkHandlerParams: _drawing ? null : PdfLinkHandlerParams(onLinkTap: _onLinkTap),
             matchTextColor: Colors.orange.withValues(alpha: 0.35),
             activeMatchTextColor: Colors.deepOrange.withValues(alpha: 0.55),
             viewerOverlayBuilder: (context, size, handleLinkTap) => [
-              PdfViewerScrollThumb(
-                controller: _controller,
-                orientation: ScrollbarOrientation.right,
-                thumbSize: const Size(44, 28),
-                thumbBuilder: (context, thumbSize, pageNumber, controller) => ValueListenableBuilder<bool>(
+              if (_drawing && notes != null)
+                Positioned.fill(
+                  child: DrawingLayer(
+                    controller: _controller,
+                    tool: tool,
+                    argb: widget.settings.drawColor(tool ?? DrawTool.pen),
+                    width: widget.settings.drawWidth(tool ?? DrawTool.pen),
+                    night: widget.settings.pageColor == PageColor.night,
+                    onLine: (page, points) => notes.addStroke(
+                      page: page,
+                      tool: tool!,
+                      argb: widget.settings.drawColor(tool),
+                      width: widget.settings.drawWidth(tool),
+                      points: points,
+                    ),
+                    onErase: notes.eraseAt,
+                    onEraseEnd: notes.endErase,
+                  ),
+                )
+              else
+                PageThumb(
+                  controller: _controller,
+                  margins: _fit ? EdgeInsets.zero : _bars,
+                  track: _barsOver ? _bars : EdgeInsets.zero,
+                  child: ValueListenableBuilder<bool>(
                   valueListenable: _thumb,
                   builder: (context, shown, child) => IgnorePointer(
                     ignoring: !shown,
@@ -612,7 +804,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
                     ),
                     alignment: Alignment.center,
                     child: Text(
-                      '${pageNumber ?? ''}',
+                      '$_page',
                       style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSecondaryContainer),
                     ),
                   ),
@@ -671,11 +863,11 @@ class _ViewerScreenState extends State<ViewerScreen> {
               case 'right':
                 _setDir(ScrollDir.right);
               case 'print':
-                _print();
+                PdfActions.print(context, widget.library, widget.doc, password: _password);
               case 'save':
-                PdfActions.save(context, widget.doc);
+                PdfActions.save(context, widget.library, widget.doc, password: _password);
               case 'share':
-                PdfActions.share(context, widget.doc);
+                PdfActions.share(context, widget.library, widget.doc, password: _password);
               case 'normal':
                 _setPageColor(PageColor.normal);
               case 'sepia':
@@ -733,6 +925,34 @@ class _ViewerScreenState extends State<ViewerScreen> {
     );
   }
 
+  PreferredSizeWidget _drawingAppBar() {
+    final notes = _notes;
+    return AppBar(
+      automaticallyImplyLeading: false,
+      title: Text(S.draw),
+      actions: [
+        IconButton(
+          tooltip: S.undo,
+          icon: const Icon(Icons.undo),
+          onPressed: notes != null && notes.canUndo ? notes.undoDrawing : null,
+        ),
+        IconButton(
+          tooltip: S.redo,
+          icon: const Icon(Icons.redo),
+          onPressed: notes != null && notes.canRedo ? notes.redoDrawing : null,
+        ),
+        IconButton(
+          tooltip: S.clearPage,
+          icon: const Icon(Icons.delete_outline),
+          onPressed: notes != null && notes.notes.strokesOn(_page).isNotEmpty ? _clearPage : null,
+        ),
+        const SizedBox(width: 4),
+        FilledButton(onPressed: _stopDrawing, child: Text(S.done)),
+        const SizedBox(width: 12),
+      ],
+    );
+  }
+
   PreferredSizeWidget _searchBar(PdfTextSearchSession? s) {
     final count = s == null || !s.hasMatches ? 0 : s.matches.length;
     final current = s?.currentIndex;
@@ -777,6 +997,8 @@ class _ViewerScreenState extends State<ViewerScreen> {
     );
   }
 
+  static const double _pageBarHeight = 56;
+
   Widget _pageBar() {
     final t = Theme.of(context);
     final shown = (_sliderValue ?? _page.toDouble()).round();
@@ -785,7 +1007,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 56,
+          height: _pageBarHeight,
           child: Row(
             children: [
               TextButton(
@@ -808,6 +1030,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
               ),
               IconButton(tooltip: S.pages, icon: const Icon(Icons.grid_view), onPressed: _openThumbnails),
               IconButton(tooltip: S.contentsAndNotes, icon: const Icon(Icons.toc), onPressed: _openNotes),
+              IconButton(tooltip: S.draw, icon: const Icon(Icons.draw_outlined), onPressed: _startDrawing),
             ],
           ),
         ),

@@ -383,7 +383,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final parts = <String>[
       if (d.pageCount > 0) S.progress(d.lastPage, d.pageCount),
       formatSize(d.size),
-      if (notes != null && !notes.isEmpty) S.notesCount(notes.highlights.length, notes.bookmarks.length),
+      if (notes != null && !notes.isEmpty) 
+        S.notesCount(notes.highlights.length, notes.bookmarks.length, notes.drawnPages.length),
     ];
     final progress = d.pageCount > 0 ? d.lastPage / d.pageCount : 0.0;
     return ListTile(
@@ -410,8 +411,8 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       trailing: PopupMenuButton<String>(
         onSelected: (v) => switch (v) {
-          'save' => PdfActions.save(context, d),
-          'share' => PdfActions.share(context, d),
+          'save' => PdfActions.save(context, widget.library, d),
+          'share' => PdfActions.share(context, widget.library, d),
           _ => _remove(d),
         },
         itemBuilder: (_) => [

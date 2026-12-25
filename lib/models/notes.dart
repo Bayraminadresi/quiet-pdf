@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'drawing.dart';
+
 /// Highlight colors, stored by name.
 enum HighlightColor {
   yellow(0xFFFFD54F),
@@ -81,18 +83,29 @@ class Highlight {
   }
 }
 
-/// All highlights and bookmarks of one document.
+/// All highlights, drawings and bookmarks of one document.
 class DocNotes {
   final List<Highlight> highlights;
 
   /// Bookmarked page numbers.
   final Set<int> bookmarks;
 
-  DocNotes({List<Highlight>? highlights, Set<int>? bookmarks})
-    : highlights = highlights ?? [],
-      bookmarks = bookmarks ?? {};
+  /// Lines drawn on the pages, oldest first.
+  final List<Stroke> strokes;
 
-  bool get isEmpty => highlights.isEmpty && bookmarks.isEmpty;
+  DocNotes({List<Highlight>? highlights, Set<int>? bookmarks, List<Stroke>? strokes})
+    : highlights = highlights ?? [],
+      bookmarks = bookmarks ?? {},
+      strokes = strokes ?? [];
+
+  bool get isEmpty => highlights.isEmpty && bookmarks.isEmpty && strokes.isEmpty;
+
+  /// Whether there is something that can be written into a copy of the PDF.
+  bool get hasMarkings => highlights.isNotEmpty || strokes.isNotEmpty;
+
+  Iterable<Stroke> strokesOn(int page) => strokes.where((s) => s.page == page);
+
+  Set<int> get drawnPages => {for (final s in strokes) s.page};
 
   /// Highlights sorted by page, then by position on the page.
   List<Highlight> get sorted => [...highlights]
@@ -109,6 +122,7 @@ class DocNotes {
     'version': 1,
     'highlights': [for (final h in highlights) h.toJson()],
     'bookmarks': sortedBookmarks,
+    if (strokes.isNotEmpty) 'strokes': [for (final s in strokes) s.toJson()],
   });
 
   static DocNotes decode(String source) {
@@ -123,6 +137,7 @@ class DocNotes {
           for (final b in (j['bookmarks'] as List? ?? const []))
             if (b is int && b > 0) b,
         },
+        strokes: [for (final s in (j['strokes'] as List? ?? const [])) ?Stroke.fromJson(s)],
       );
     } catch (_) {
       return DocNotes();

@@ -1,0 +1,4 @@
+* New: draw and write on the page with a pen or highlighter, in six colors and three widths, with an eraser, undo and redo.
+* Save, share or print a copy with your drawings and highlights in it, or the original.
+* Fixed: tapping the screen moved the page, and a PDF could open at the wrong place.
+* Tapping the screen edge turns the page only if you switch it on in Settings.

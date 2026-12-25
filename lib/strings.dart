@@ -8,7 +8,7 @@ class S {
   static String _t(String en, String tr) => lang == AppLang.tr ? tr : en;
 
   static const String appName = 'Quiet PDF';
-  static const String appVersion = '1.1.6';
+  static const String appVersion = '1.2.0';
   static const String githubUrl = 'https://github.com/Bayraminadresi/quiet-pdf';
   static const String license = 'MIT';
 
@@ -56,16 +56,19 @@ class S {
   static String get removeTitle => _t('Remove from list?', 'Listeden kaldırılsın mı?');
   static String get removeText => _t(
     'The app\'s copy of this PDF is deleted. Your original file is not touched. '
-        'Highlights and bookmarks are kept for when you open it again.',
+        'Highlights, drawings and bookmarks are kept for when you open it again.',
     'Uygulamadaki kopya silinir, asıl dosyana dokunulmaz. '
-        'Vurgular ve yer imleri, yeniden açtığında kullanılmak üzere saklanır.',
+        'Vurgular, çizimler ve yer imleri, yeniden açtığında kullanılmak üzere saklanır.',
   );
-  static String get removeWithNotes => _t('Also delete highlights and bookmarks', 'Vurguları ve yer imlerini de sil');
+  static String get removeWithNotes => _t('Also delete highlights, drawings and bookmarks', 'Vurguları, çizimleri ve yer imlerini de sil');
   static String progress(int page, int total) => _t('Page $page of $total', 'Sayfa $page / $total');
-  static String notesCount(int highlights, int bookmarks) {
+  static String notesCount(int highlights, int bookmarks, int drawnPages) {
     final parts = <String>[];
     if (highlights > 0) parts.add(_t(highlights == 1 ? '1 highlight' : '$highlights highlights', '$highlights vurgu'));
     if (bookmarks > 0) parts.add(_t(bookmarks == 1 ? '1 bookmark' : '$bookmarks bookmarks', '$bookmarks yer imi'));
+    if (drawnPages > 0) {
+      parts.add(_t(drawnPages == 1 ? 'drawing on 1 page' : 'drawings on $drawnPages pages', '$drawnPages sayfada çizim'));
+    }
     return parts.join(' · ');
   }
 
@@ -103,6 +106,36 @@ class S {
   static String get scrollDown => _t('Scroll down', 'Aşağı kaydır');
   static String get scrollRight => _t('Scroll right', 'Sağa kaydır');
   static String get searchMinChars => _t('Type at least 2 letters', 'En az 2 harf yaz');
+
+  static String get jumpedToPage => _t('The link opened another page', 'Bağlantı başka bir sayfayı açtı');
+  static String get goBack => _t('Go back', 'Geri dön');
+
+  // Drawing
+  static String get draw => _t('Draw', 'Çizim');
+  static String get pen => _t('Pen', 'Kalem');
+  static String get marker => _t('Highlighter', 'Fosforlu');
+  static String get eraser => _t('Eraser', 'Silgi');
+  static String get redo => _t('Redo', 'Yinele');
+  static String get done => _t('Done', 'Bitti');
+  static String get clearPage => _t('Delete drawings on this page', 'Bu sayfadaki çizimleri sil');
+  static String get pageCleared => _t('Drawings deleted', 'Çizimler silindi');
+  static String get eraserHint => _t('Pass over a line to delete it.', 'Silmek için çizginin üzerinden geç.');
+  static String get drawTip => _t(
+    'One finger draws. Use two fingers to move and zoom the page.',
+    'Tek parmak çizer. Sayfayı kaydırmak ve büyütmek için iki parmak kullan.',
+  );
+  static String get lineThin => _t('Thin', 'İnce');
+  static String get lineMedium => _t('Medium', 'Orta');
+  static String get lineThick => _t('Thick', 'Kalın');
+  static String get color => _t('Color', 'Renk');
+  static String get withMarkings => _t('With drawings and highlights', 'Çizim ve vurgularla');
+  static String get withMarkingsSub => _t('They become part of the page in the copy.', 'Kopyada sayfanın bir parçası olur.');
+  static String get withoutMarkings => _t('Original PDF', 'Asıl PDF');
+  static String get withoutMarkingsSub => _t('Exactly as you opened it.', 'Açtığın hâliyle, değişmeden.');
+  static String get markingsFailed => _t(
+    'The drawings could not be added to this PDF. You can still use the original.',
+    'Çizimler bu PDF\'e eklenemedi. Asıl PDF\'i yine de kullanabilirsin.',
+  );
 
   // Highlights
   static String get highlight => _t('Highlight', 'Vurgula');
@@ -175,8 +208,8 @@ class S {
   );
   static String get tour2Title => _t('Mark what matters', 'Önemli yeri işaretle');
   static String get tour2Text => _t(
-    'Press and hold on text to highlight it in four colors or add a note. Export them all as a Markdown file.',
-    'Metne basılı tut; dört renkle vurgula ya da not ekle. Hepsini Markdown dosyası olarak dışa aktar.',
+    'Press and hold on text to highlight it or add a note. Tap the pen to draw and write on the page in any color.',
+    'Metne basılı tut; vurgula ya da not ekle. Kaleme dokun; sayfanın üzerine istediğin renkte çiz, yaz.',
   );
   static String get tour3Title => _t('Comfortable day and night', 'Gece gündüz rahat');
   static String get tour3Text => _t(
@@ -210,6 +243,9 @@ class S {
   static String get dirRight => _t('Right', 'Sağa');
   static String get pagedTitle => _t('Page by page', 'Sayfa sayfa çevir');
   static String get pagedSub => _t('One page at a time, like a book', 'Kitap gibi her seferinde bir sayfa');
+  static String get edgeTap => _t('Tap the edge to turn the page', 'Kenara dokununca sayfa çevir');
+  static String get edgeTapSub =>
+      _t('When off, a tap never moves the page.', 'Kapalıyken dokunmak sayfayı hiç oynatmaz.');
   static String get keepScreenOn => _t('Keep the screen on while reading', 'Okurken ekranı açık tut');
   static String get keepScreenOnSub =>
       _t('The screen does not turn off while a PDF is open.', 'PDF açıkken ekran kapanmaz.');
@@ -244,8 +280,8 @@ class S {
   static String get clearAll => _t('Clear list and copies', 'Listeyi ve kopyaları temizle');
   static String get clearAllTitle => _t('Clear everything?', 'Her şey temizlensin mi?');
   static String get clearAllText => _t(
-    'The recent list, all copies, highlights and bookmarks are deleted. Your original files are not touched.',
-    'Son açılanlar listesi, tüm kopyalar, vurgular ve yer imleri silinir. Asıl dosyalarına dokunulmaz.',
+    'The recent list, all copies, highlights, drawings and bookmarks are deleted. Your original files are not touched.',
+    'Son açılanlar listesi, tüm kopyalar, vurgular, çizimler ve yer imleri silinir. Asıl dosyalarına dokunulmaz.',
   );
   static String get cleared => _t('Cleared', 'Temizlendi');
   static String get about => _t('About', 'Hakkında');

@@ -1,12 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/drawing.dart';
 import '../models/export.dart';
 import '../models/notes.dart';
 import '../strings.dart';
 import 'library.dart';
 import 'native_bridge.dart';
 
-/// Changes and saves the highlights and bookmarks of one open document.
+/// Changes and saves the highlights, drawings and bookmarks of one open document.
 /// Shared by page view and reading mode.
 class DocNotesController extends ChangeNotifier {
   final Library library;
@@ -53,6 +54,89 @@ class DocNotesController extends ChangeNotifier {
     await _save();
   }
 
+  // Drawings. Every step is a set of added and removed lines, so it can be taken back.
+
+  final List<({List<Stroke> added, List<Stroke> removed})> _done = [];
+  final List<({List<Stroke> added, List<Stroke> removed})> _undone = [];
+  final List<Stroke> _erasing = [];
+
+  bool get canUndo => _done.isNotEmpty;
+  bool get canRedo => _undone.isNotEmpty;
+
+  Future<void> _step(List<Stroke> added, List<Stroke> removed) {
+    _done.add((added: added, removed: removed));
+    _undone.clear();
+    return _apply(added, removed);
+  }
+
+  Future<void> _apply(List<Stroke> added, List<Stroke> removed) {
+    final gone = {for (final s in removed) s.id};
+    notes.strokes
+      ..removeWhere((s) => gone.contains(s.id))
+      ..addAll(added)
+      ..sort((a, b) => a.id.compareTo(b.id));
+    return _save();
+  }
+
+  Future<void> addStroke({
+    required int page,
+    required DrawTool tool,
+    required int argb,
+    required double width,
+    required List<Offset> points,
+  }) async {
+    if (points.isEmpty) return;
+    final now = DateTime.now().microsecondsSinceEpoch;
+    final last = notes.strokes.isEmpty ? 0 : notes.strokes.last.id;
+    final s = Stroke(
+      id: now > last ? now : last + 1,
+      page: page,
+      tool: tool,
+      argb: argb,
+      width: width,
+      points: tool == DrawTool.marker ? straightenMarker(points) : points,
+    );
+    await _step([s], []);
+  }
+
+  /// Removes the lines under the eraser. They count as one step until [endErase].
+  void eraseAt(int page, Offset at, double radius) {
+    final hit = [
+      for (final s in notes.strokesOn(page))
+        if (s.touches(at, radius)) s,
+    ];
+    if (hit.isEmpty) return;
+    _erasing.addAll(hit);
+    notes.strokes.removeWhere(hit.contains);
+    notifyListeners();
+  }
+
+  Future<void> endErase() async {
+    if (_erasing.isEmpty) return;
+    final removed = [..._erasing];
+    _erasing.clear();
+    await _step([], removed);
+  }
+
+  Future<void> clearDrawings(int page) async {
+    final all = notes.strokesOn(page).toList();
+    if (all.isNotEmpty) await _step([], all);
+  }
+
+  Future<void> undoDrawing() async {
+    if (_done.isEmpty) return;
+    final step = _done.removeLast();
+    _undone.add(step);
+    await _apply(step.removed, step.added);
+  }
+
+  Future<void> redoDrawing() async {
+    if (_undone.isEmpty) return;
+    final step = _undone.removeLast();
+    _done.add(step);
+    await _apply(step.added, step.removed);
+  }
+
   bool isBookmarked(int page) => notes.bookmarks.contains(page);
 
   Future<void> toggleBookmark(int page) async {
@@ -68,7 +152,7 @@ class DocNotesController extends ChangeNotifier {
   /// Saves or shares highlights, notes and bookmarks as Markdown.
   Future<void> export(BuildContext context, {required bool share}) async {
     final messenger = ScaffoldMessenger.of(context);
-    if (notes.isEmpty) {
+    if (notes.highlights.isEmpty && notes.bookmarks.isEmpty) {
       messenger.showSnackBar(SnackBar(content: Text(S.exportEmpty)));
       return;
     }

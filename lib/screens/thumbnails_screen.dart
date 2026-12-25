@@ -10,6 +10,7 @@ class ThumbnailsScreen extends StatefulWidget {
   final PdfDocument document;
   final int currentPage;
   final Set<int> bookmarks;
+  final Set<int> drawnPages;
   final PageColor pageColor;
 
   const ThumbnailsScreen({
@@ -17,6 +18,7 @@ class ThumbnailsScreen extends StatefulWidget {
     required this.document,
     required this.currentPage,
     required this.bookmarks,
+    required this.drawnPages,
     required this.pageColor,
   });
 
@@ -95,6 +97,12 @@ class _ThumbnailsScreenState extends State<ThumbnailsScreen> {
                           fit: StackFit.expand,
                           children: [
                             picture,
+                            if (widget.drawnPages.contains(page))
+                              Positioned(
+                                bottom: 2,
+                                right: 4,
+                                child: Icon(Icons.draw_outlined, size: 20, color: scheme.primary),
+                              ),
                             if (widget.bookmarks.contains(page))
                               Positioned(
                                 top: 0,

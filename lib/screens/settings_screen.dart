@@ -189,6 +189,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               setState(() {});
             },
           ),
+          if (_s.paged)
+            SwitchListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+              secondary: const Icon(Icons.touch_app_outlined),
+              title: Text(S.edgeTap),
+              subtitle: Text(S.edgeTapSub),
+              value: _s.edgeTap,
+              onChanged: (v) async {
+                await _s.setEdgeTap(v);
+                setState(() {});
+              },
+            ),
           SwitchListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 16),
             secondary: const Icon(Icons.light_mode_outlined),
